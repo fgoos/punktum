@@ -1,7 +1,13 @@
+// Speicherformat des Würfelblocks, geprüft am Regelwerk von Kniffel (Chips: siehe kx/).
 import { describe, expect, it } from 'vitest'
-import { SPIELER_1, SPIELER_2 } from './beispielpartie'
-import { aendere, type SpielstandK, starte } from './partie'
-import { ausSpeicher, FORMAT_VERSION, LEER_K, zuSpeicher } from './speicherformat'
+import { SPIELER_1, SPIELER_2 } from '../k/beispielpartie'
+import { type FeldId, KNIFFEL } from '../k/regeln'
+import { partieLogik, type Spielstand } from './partie'
+import { ausSpeicher as ausSpeicherMit, FORMAT_VERSION, LEER as LEER_K, zuSpeicher } from './speicherformat'
+
+type SpielstandK = Spielstand<FeldId>
+const { aendere, starte } = partieLogik(KNIFFEL)
+const ausSpeicher = (roh: unknown) => ausSpeicherMit(KNIFFEL, roh)
 
 /** Wie beim echten Speichern: über JSON, also ohne gemeinsame Objekte. */
 const rundreise = (x: unknown) => ausSpeicher(JSON.parse(JSON.stringify(x)))

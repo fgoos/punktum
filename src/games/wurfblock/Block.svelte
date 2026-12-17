@@ -1,57 +1,73 @@
-<!-- Der Block: eine Spalte pro Spieler. Feld antippen → Wert wählen. Gerechnet wird in regeln.ts/partie.ts. -->
+<!--
+  Der Block: eine Spalte pro Spieler. Kästchen antippen → Wert wählen. Bei Spielen mit
+  Zusatzwurf-Chips (Kniffel Extreme) zeigt der Spaltenkopf die übrigen Chips, und der
+  Spieler am Zug kann einen einsetzen. Gerechnet wird in partie.ts/regelwerk.ts.
+-->
 <script lang="ts">
   import Endstand from './Endstand.svelte'
-  import { amZug, istPartieFertig, type SpielstandK } from './partie'
-  import {
-    BONUS_PUNKTE,
-    BONUS_SCHWELLE,
-    bonusStand,
-    type Eintraege,
-    FELD_INFO,
-    FELDER_OBEN,
-    FELDER_UNTEN,
-    type FeldId,
-    gesamt,
-    summeOben,
-    summeUnten,
-  } from './regeln'
+  import { istChipSchritt, type Spielstand } from './partie'
+  import type { Eintraege } from './regelwerk'
   import WertAuswahl from './WertAuswahl.svelte'
-  import { spielK } from './zustand.svelte'
+  import type { WurfblockZustand } from './zustand.svelte'
 
-  let { stand }: { stand: SpielstandK } = $props()
+  let { zustand, stand }: { zustand: WurfblockZustand; stand: Spielstand } = $props()
 
+  const rw = $derived(zustand.regelwerk)
+  const logik = $derived(zustand.logik)
   const partie = $derived(stand.partie)
-  const dran = $derived(amZug(partie))
-  const fertig = $derived(istPartieFertig(partie))
+  const dran = $derived(logik.amZug(partie))
+  const fertig = $derived(logik.istPartieFertig(partie))
   const letzter = $derived(stand.verlauf.at(-1))
+  const mitChips = $derived(rw.chips > 0)
   /** Ab 7 Spielern passt der Block nicht mehr auf ein Handy: dann seitlich wischen. */
   const breit = $derived(partie.spieler.length > 6)
 
-  let auswahl = $state<{ spieler: number; feld: FeldId } | null>(null)
+  let auswahl = $state<{ spieler: number; feld: string } | null>(null)
 
   function anzeige(wert: number | undefined) {
     return wert === undefined ? '' : wert === 0 ? '–' : String(wert)
   }
 
-  function beschreibung(spieler: number, feld: FeldId, wert: number | undefined) {
+  function beschreibung(spieler: number, feld: string, wert: number | undefined) {
     const was = wert === undefined ? 'leer' : wert === 0 ? 'gestrichen' : `${wert} Punkte`
-    return `${partie.spieler[spieler]}, ${FELD_INFO[feld].name}: ${was}`
+    return `${partie.spieler[spieler]}, ${rw.info[feld].name}: ${was}`
   }
 
   function partieBeenden() {
-    if (confirm('Partie wirklich beenden? Die Punkte dieser Partie gehen verloren.')) spielK.beenden()
+    if (confirm('Partie wirklich beenden? Die Punkte dieser Partie gehen verloren.')) zustand.beenden()
   }
 </script>
 
 {#if fertig}
-  <Endstand {partie} />
-{:else if partie.spieler.length > 1 && dran !== null}
-  <p class="dran-zeile">Am Zug: <strong>{partie.spieler[dran]}</strong></p>
+  <Endstand {zustand} {partie} />
+{:else if dran !== null && (partie.spieler.length > 1 || mitChips)}
+  <div class="zug-zeile">
+    {#if partie.spieler.length > 1}
+      <p class="dran-zeile">Am Zug: <strong>{partie.spieler[dran]}</strong></p>
+    {/if}
+    {#if mitChips}
+      {@const uebrig = logik.chipsUebrig(partie, dran)}
+      <button
+        class="chip-knopf"
+        disabled={!logik.kannChipEinsetzen(partie, dran)}
+        onclick={() => zustand.chipEinsetzen(dran)}
+      >
+        {#if logik.chipImZug(partie, dran)}
+          Chip für diesen Zug eingesetzt
+        {:else if uebrig === 0}
+          Keine Chips mehr
+        {:else}
+          Zusatzwurf-Chip einsetzen <small>noch {uebrig}</small>
+        {/if}
+      </button>
+    {/if}
+  </div>
 {/if}
 
 <div
   class="block"
   class:breit
+  class:mit-chips={mitChips}
   style:--spalten={partie.spieler.length}
   style:--feldspalte={partie.spieler.length > 4 ? '6.5rem' : '7.5rem'}
 >
@@ -59,24 +75,32 @@
     <caption class="sr-only">Spielblock</caption>
     <thead>
       <tr>
-        <th scope="col" class="ecke"><span class="sr-only">Feld</span></th>
+        <th scope="col" class="ecke"><span class="sr-only">Kästchen</span></th>
         {#each partie.spieler as name, i (i)}
-          <th scope="col" class="name" class:dran={i === dran} title={name}><span>{name}</span></th>
+          <th scope="col" class="name" class:dran={i === dran} title={name}>
+            <span class="kopfname">{name}</span>
+            {#if mitChips}
+              {@const uebrig = logik.chipsUebrig(partie, i)}
+              <span class="chips" aria-label="{uebrig} von {rw.chips} Chips übrig"
+                >{'●'.repeat(uebrig)}{'○'.repeat(rw.chips - uebrig)}</span
+              >
+            {/if}
+          </th>
         {/each}
       </tr>
     </thead>
     <tbody>
-      {#each FELDER_OBEN as feld (feld)}
+      {#each rw.felderOben as feld (feld)}
         {@render feldZeile(feld)}
       {/each}
-      {@render summenZeile('Summe oben', summeOben)}
+      {@render summenZeile('Summe oben', logik.summeOben)}
       <tr class="summe">
-        <th scope="row">Bonus <small>ab {BONUS_SCHWELLE}</small></th>
+        <th scope="row">Bonus <small>ab {rw.bonusSchwelle}</small></th>
         {#each partie.bloecke as block, i (i)}
-          {@const b = bonusStand(block)}
+          {@const b = logik.bonusStand(block)}
           <td class:dran={i === dran}>
             {#if b.stand === 'erreicht'}
-              {BONUS_PUNKTE}
+              {rw.bonusPunkte}
             {:else if b.stand === 'verpasst'}
               0
             {:else}
@@ -87,20 +111,24 @@
       </tr>
     </tbody>
     <tbody>
-      {#each FELDER_UNTEN as feld (feld)}
+      {#each rw.felderUnten as feld (feld)}
         {@render feldZeile(feld)}
       {/each}
-      {@render summenZeile('Summe unten', summeUnten)}
-      {@render summenZeile('Gesamt', gesamt, true)}
+      {@render summenZeile('Summe unten', logik.summeUnten)}
+      {@render summenZeile('Gesamt', logik.gesamt, true)}
     </tbody>
   </table>
 </div>
 
 <div class="aktionen">
-  <button class="rueckgaengig" disabled={!letzter} onclick={() => spielK.rueckgaengig()}>
+  <button class="rueckgaengig" disabled={!letzter} onclick={() => zustand.rueckgaengig()}>
     Rückgängig
     {#if letzter}
-      <small>{partie.spieler[letzter.spieler]} · {FELD_INFO[letzter.feld].name}</small>
+      <small
+        >{partie.spieler[letzter.spieler]} · {istChipSchritt(letzter)
+          ? 'Zusatzwurf-Chip'
+          : rw.info[letzter.feld].name}</small
+      >
     {/if}
   </button>
   {#if !fertig}
@@ -111,17 +139,18 @@
 {#if auswahl}
   {@const a = auswahl}
   <WertAuswahl
+    regelwerk={rw}
     spielerName={partie.spieler[a.spieler]}
     feld={a.feld}
     aktuell={partie.bloecke[a.spieler][a.feld]}
-    onwahl={(wert) => spielK.setze(a.spieler, a.feld, wert)}
+    onwahl={(wert) => zustand.setze(a.spieler, a.feld, wert)}
     onschliessen={() => (auswahl = null)}
   />
 {/if}
 
-{#snippet feldZeile(feld: FeldId)}
+{#snippet feldZeile(feld: string)}
   <tr>
-    <th scope="row">{FELD_INFO[feld].name}</th>
+    <th scope="row">{rw.info[feld].name}</th>
     {#each partie.bloecke as block, i (i)}
       <td class:dran={i === dran}>
         <button
@@ -145,9 +174,39 @@
 {/snippet}
 
 <style>
-  .dran-zeile {
+  .zug-zeile {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 0.75rem;
     margin: 0.75rem 0 0.5rem;
+  }
+  .dran-zeile {
+    margin: 0;
     font-size: 1.05rem;
+  }
+  .chip-knopf {
+    min-height: 2.75rem;
+    padding: 0.3rem 0.9rem;
+    border: 2px solid var(--akzent);
+    border-radius: 999px;
+    background: var(--karte);
+    color: var(--akzent);
+    font: inherit;
+    font-weight: 700;
+  }
+  .chip-knopf small {
+    font-weight: 500;
+    opacity: 0.85;
+  }
+  .chip-knopf:disabled {
+    border-color: var(--linie);
+    color: var(--tinte-leise);
+    font-weight: 600;
+  }
+  .chip-knopf:not(:disabled):active {
+    transform: scale(0.97);
   }
   .dran-zeile strong {
     color: var(--akzent);
@@ -191,8 +250,18 @@
     border-bottom: 2px solid var(--tinte);
     font-size: 0.85rem;
   }
+  .mit-chips thead th {
+    height: 3.4rem;
+  }
+  /* Übrige Zusatzwurf-Chips unter dem Namen */
+  .chips {
+    display: block;
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+    line-height: 1.2;
+  }
   /* Namen höchstens zweizeilig, notfalls mitten im Wort umbrochen */
-  thead th.name span {
+  .kopfname {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;

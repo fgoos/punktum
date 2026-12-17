@@ -1,6 +1,6 @@
 // Von Hand gerechnete Beispielpartie zu zweit – nur für Tests (DoD-Kriterium 6).
 // Wird von den Regel-Tests, den Partie-Tests und dem Klicktest im Browser genutzt.
-import type { FeldId } from './regeln'
+import type { FeldId } from './felder'
 
 export type Zug = readonly [FeldId, number]
 

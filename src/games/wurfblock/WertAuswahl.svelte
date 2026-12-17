@@ -1,21 +1,23 @@
 <!--
-  Auswahl beim Antippen eines Feldes: nur Werte, die mit fünf Würfeln möglich sind.
+  Auswahl beim Antippen eines Kästchens: nur Werte, die mit den Würfeln des Spiels möglich sind.
   Als <dialog> von unten (Bottom-Sheet); Escape, Tippen daneben und auf Android die
   Zurück-Geste schließen ihn.
 -->
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { AUGENZAHL, erlaubteWerte, FELD_INFO, type FeldId, istOben } from './regeln'
+  import type { Regelwerk } from './regelwerk'
 
   let {
+    regelwerk,
     spielerName,
     feld,
     aktuell,
     onwahl,
     onschliessen,
   }: {
+    regelwerk: Regelwerk
     spielerName: string
-    feld: FeldId
+    feld: string
     /** Wert, der schon im Feld steht (`undefined` = leer). */
     aktuell: number | undefined
     /** `null` = Feld leeren. */
@@ -24,8 +26,9 @@
   } = $props()
 
   let dialog: HTMLDialogElement
-  const werte = $derived(erlaubteWerte(feld).filter((w) => w > 0))
-  const augen = $derived(istOben(feld) ? AUGENZAHL[feld] : undefined)
+  const werte = $derived(regelwerk.erlaubteWerte(feld).filter((w) => w > 0))
+  const augen = $derived(regelwerk.augenzahl[feld])
+  const info = $derived(regelwerk.info[feld])
 
   onMount(() => dialog.showModal())
 
@@ -44,10 +47,10 @@
 <dialog bind:this={dialog} onclose={onschliessen} onclick={beiKlick} aria-labelledby="auswahl-titel">
   <div class="inhalt">
     <header>
-      <h2 id="auswahl-titel">{FELD_INFO[feld].name}</h2>
+      <h2 id="auswahl-titel">{info.name}</h2>
       <span class="wer">{spielerName}</span>
     </header>
-    <p class="hinweis">{FELD_INFO[feld].hinweis}</p>
+    <p class="hinweis">{info.hinweis}</p>
 
     <div class="werte" class:viele={werte.length > 6} class:einer={werte.length === 1}>
       {#each werte as wert (wert)}
@@ -74,7 +77,8 @@
   dialog {
     width: 100%;
     max-width: min(40rem, 100%);
-    max-height: 90dvh;
+    max-height: 92dvh;
+    overflow-y: auto;
     margin: auto auto 0;
     padding: 0;
     border: 0;

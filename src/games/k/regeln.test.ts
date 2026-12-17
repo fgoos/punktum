@@ -60,7 +60,7 @@ describe('Wertung eines Wurfs, je Feld', () => {
   })
 })
 
-describe('Erlaubte Werte je Feld (aus allen 7776 Würfen berechnet)', () => {
+describe('Erlaubte Werte je Feld (aus allen Würfen berechnet)', () => {
   const erwartet: Record<FeldId, number[]> = {
     einser: vielfache(1),
     zweier: vielfache(2),

@@ -10,7 +10,9 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ERWARTET_1, ERWARTET_2, SPIELER_1, SPIELER_2 } from '../src/games/k/beispielpartie.ts'
 import { APP } from '../src/app-info.ts'
-import { FELD_INFO } from '../src/games/k/regeln.ts'
+import { FELD_INFO } from '../src/games/k/felder.ts'
+import * as KX from '../src/games/kx/beispielpartie.ts'
+import { FELD_INFO as KX_INFO } from '../src/games/kx/felder.ts'
 
 const REPO = join(import.meta.dirname, '..')
 const ARBEIT = join(REPO, '.klicktest')
@@ -194,7 +196,7 @@ const HELFER = `window.__t = {
   dran() { return document.querySelector('.dran-zeile strong')?.textContent ?? null },
   endstand() { return [...document.querySelectorAll('.endstand li')].map(li => li.textContent.replace(/\\s+/g, ' ').trim()) },
   text(sel) { return document.querySelector(sel)?.textContent.replace(/\\s+/g, ' ').trim() ?? null },
-  namen() { return [...document.querySelectorAll('thead th.name')].map(t => t.textContent) },
+  namen() { return [...document.querySelectorAll('thead th.name .kopfname')].map(t => t.textContent) },
   klicke(sel, text) { const b = [...document.querySelectorAll(sel)].find(x => !text || x.textContent.includes(text)); if (!b) throw new Error('fehlt: ' + sel + ' ' + (text ?? '')); b.click() },
   tippeNamen(namen) { namen.forEach((n, i) => { const e = document.querySelector('#name-' + i); e.value = n; e.dispatchEvent(new Event('input', { bubbles: true })) }) },
 }; true`
@@ -399,6 +401,101 @@ async function vieleUndWenigeSpieler(t) {
 }
 
 // ---------------------------------------------------------------------------
+// Kniffel Extreme (AP11/AP12): 22 Kästchen, Zusatzwurf-Chips
+
+const ZUEGE_KX = KX.SPIELER_1.flatMap((z, i) => [
+  ['Rot', z],
+  ['Blau', KX.SPIELER_2[i]],
+])
+const chipsImKopf = (t) => t.js('[...document.querySelectorAll("thead .chips")].map(c => c.textContent)')
+
+async function trageEinKX(t, name, feld, wert) {
+  await t.js(`__t.klickeZelle(${JSON.stringify(name)}, ${JSON.stringify(KX_INFO[feld].name)})`)
+  await warte(40)
+  await t.js(`__t.klickeWert(${wert})`)
+  await warte(60)
+}
+
+async function kniffelExtreme(t) {
+  await t.laden('#/kx')
+  gleich(await t.js('__t.text(".aufstellung h2")'), 'Wer spielt mit?', 'Kniffel Extreme: eigene Aufstellung')
+  await t.js('__t.tippeNamen(["Rot", "Blau"])')
+  await t.js('__t.klicke(".los")')
+  await warte(100)
+  gleich(await t.js('document.querySelectorAll("tbody tr:not(.summe)").length'), 22, '22 Kästchen')
+  gleich(await t.js('__t.text("tbody tr.summe th small")'), 'ab 73', 'Bonus ab 73')
+  gleich(await chipsImKopf(t), ['●●●', '●●●'], 'jeder startet mit 3 Chips')
+  gleich(await t.js('__t.text(".chip-knopf")'), 'Zusatzwurf-Chip einsetzen noch 3', 'Chip-Knopf beim Spieler am Zug')
+  await t.bild('10-extreme-start')
+
+  await t.js('__t.klicke(".chip-knopf")')
+  await warte(60)
+  gleich(await chipsImKopf(t), ['●●○', '●●●'], 'Chip eingesetzt: Rot hat noch 2')
+  gleich(
+    await t.js('[__t.text(".chip-knopf"), document.querySelector(".chip-knopf").disabled]'),
+    ['Chip für diesen Zug eingesetzt', true],
+    'höchstens ein Chip pro Zug',
+  )
+  gleich(await t.js('__t.text(".rueckgaengig small")'), 'Rot · Zusatzwurf-Chip', 'Rückgängig nennt den Chip')
+  await t.js('__t.klicke(".rueckgaengig")')
+  await warte(60)
+  gleich(await chipsImKopf(t), ['●●●', '●●●'], 'Rückgängig gibt den Chip zurück')
+  await t.js('__t.klicke(".chip-knopf")')
+  await warte(60)
+
+  const [, [feld0, wert0]] = ZUEGE_KX[0]
+  await trageEinKX(t, 'Rot', feld0, wert0)
+  gleich(await t.js('[__t.dran(), __t.text(".chip-knopf")]'), ['Blau', 'Zusatzwurf-Chip einsetzen noch 3'], 'nach Rots Eintrag: Blau ist dran, mit eigenen Chips')
+  await t.send('Page.reload')
+  await t.bereit()
+  gleich(await chipsImKopf(t), ['●●○', '●●●'], 'Chips überstehen Neuladen')
+
+  await t.js(`__t.klickeZelle("Blau", "Super-Chance")`)
+  await warte(60)
+  const werte = await t.js('__t.werte()')
+  gleich([werte.length, werte[0], werte.at(-1)], [35, '10', '78'], 'Super-Chance: 35 Werte von 10 bis 78')
+  gleich(
+    await t.js('document.querySelector("dialog[open] .leise").getBoundingClientRect().bottom <= innerHeight'),
+    true,
+    '… und die Auswahl passt mit „Abbrechen" auf den Bildschirm',
+  )
+  await t.bild('11-extreme-super-chance')
+  await t.taste('Escape', 'Escape', 27)
+
+  // Rest der Partie; Blau setzt in seinen ersten drei Zügen je einen Chip ein.
+  let zugFehler = 0
+  for (const [i, [name, [feld, wert]]] of ZUEGE_KX.entries()) {
+    if (i === 0) continue
+    if ((await t.js('__t.dran()')) !== name) zugFehler++
+    if (name === 'Blau' && i <= 5) {
+      await t.js('__t.klicke(".chip-knopf")')
+      await warte(40)
+    }
+    if (name === 'Blau' && i === 7) {
+      gleich(await t.js('[__t.text(".chip-knopf"), document.querySelector(".chip-knopf").disabled]'), ['Keine Chips mehr', true], 'nach drei Chips: keine mehr')
+    }
+    await trageEinKX(t, name, feld, wert)
+    if (await t.js('!!__t.dialog()')) zugFehler++
+  }
+  gleich(zugFehler, 0, 'Beispielpartie Kniffel Extreme: „Am Zug" stimmte jedes Mal')
+  gleich(await t.js('__t.zeile("Summe oben")'), [String(KX.ERWARTET_1[0]), String(KX.ERWARTET_2[0])], 'Summe oben 77 / 72')
+  gleich(await t.js('__t.zeile("Bonus")'), ['45', '0'], 'Bonus 45 / 0 (72 ist einer zu wenig)')
+  gleich(await t.js('__t.zeile("Gesamt")'), [String(KX.ERWARTET_1[3]), String(KX.ERWARTET_2[3])], 'Gesamt 551 / 521 (= Handrechnung)')
+  gleich(await t.js('__t.endstand()'), ['1. Rot 551', '2. Blau 521'], 'Endstand Kniffel Extreme')
+  gleich(await chipsImKopf(t), ['●●○', '○○○'], 'Chips am Ende: Rot 2, Blau 0')
+  await warte(600)
+  await t.bild('12-extreme-endstand')
+
+  await t.laden('')
+  gleich(
+    await t.js('[...document.querySelectorAll(".kachel")].map(k => k.querySelector(".name").textContent + ": " + (k.querySelector(".status")?.textContent ?? "–"))'),
+    ['Kniffel: Runde 1 von 13 · Rot ist dran', 'Kniffel Extreme: Partie beendet · Endstand ansehen', 'Qwixx: –'],
+    'Startmenü: drei Spiele, jedes mit eigenem Stand',
+  )
+  await t.bild('13-start-drei-spiele')
+}
+
+// ---------------------------------------------------------------------------
 // AP6: Partie speichern
 
 /** Was auf dem Block steht – zum Vergleich vor und nach Neustarts. */
@@ -477,11 +574,16 @@ async function kaputteDaten(t) {
       tx.onerror = () => fehler(tx.error)
     }
   })`)
-  await t.send('Page.reload')
+  await t.laden('#/k')
+  await t.send('Page.reload') // nur die Adresse hinter # zu ändern lädt nicht neu
   await t.bereit()
   gleich(await t.js('__t.text(".aufstellung h2")'), 'Wer spielt mit?', 'Beschädigter Speicher: App startet sauber mit der Aufstellung')
   await t.laden('')
-  gleich(await t.js('__t.text(".kachel .status")'), null, '… und die Kachel meldet keine Partie')
+  gleich(
+    await t.js('[...document.querySelectorAll(".kachel")].map(k => k.querySelector(".status")?.textContent ?? null)'),
+    [null, 'Partie beendet · Endstand ansehen', null],
+    '… die Kniffel-Kachel meldet keine Partie, Kniffel Extreme bleibt unberührt',
+  )
 }
 
 async function offline(t, vorschau) {
@@ -534,6 +636,7 @@ try {
   await abstecherInsStartmenue(t)
   await nochmalUndBeenden(t)
   await vieleUndWenigeSpieler(t)
+  await kniffelExtreme(t)
   await kaputteDaten(t)
   await offline(t, vorschau)
 } catch (fehler) {

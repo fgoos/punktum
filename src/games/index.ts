@@ -3,6 +3,8 @@
 import type { Component } from 'svelte'
 import SpielK from './k/SpielK.svelte'
 import { spielK } from './k/zustand.svelte'
+import SpielKX from './kx/SpielKX.svelte'
+import { spielKX } from './kx/zustand.svelte'
 import SpielQ from './q/SpielQ.svelte'
 
 export type SpielEintrag = {
@@ -28,10 +30,18 @@ export const SPIELE: readonly SpielEintrag[] = [
   {
     id: 'k',
     name: 'Kniffel',
-    untertitel: 'Fünf Würfel, dreizehn Felder',
+    untertitel: 'Fünf Würfel, 13 Kästchen',
     akzent: '#c8553d',
     komponente: SpielK,
     zustand: spielK,
+  },
+  {
+    id: 'kx',
+    name: 'Kniffel Extreme',
+    untertitel: 'Sechs Würfel, 22 Kästchen, Zusatzwurf-Chips',
+    akzent: '#8a3c7d',
+    komponente: SpielKX,
+    zustand: spielKX,
   },
   {
     id: 'q',

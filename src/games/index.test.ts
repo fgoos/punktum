@@ -3,8 +3,8 @@ import { leseRoute, spielLink } from '../lib/route'
 import { findeSpiel, SPIELE } from './index'
 
 describe('Spieleliste', () => {
-  it('enthält beide Spiele der ersten Version', () => {
-    expect(SPIELE.map((s) => s.id)).toEqual(['k', 'q'])
+  it('enthält die Spiele der ersten Version', () => {
+    expect(SPIELE.map((s) => s.id)).toEqual(['k', 'kx', 'q'])
   })
 
   it('jede ID ist eindeutig', () => {

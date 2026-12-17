@@ -1,20 +1,12 @@
+// Partie-Logik des Würfelblocks, geprüft am Regelwerk von Kniffel (Chips: siehe kx/).
 import { describe, expect, it } from 'vitest'
-import { ERWARTET_1, ERWARTET_2, SPIELER_1, SPIELER_2 } from './beispielpartie'
-import {
-  aendere,
-  amZug,
-  bereinigeName,
-  endstand,
-  istPartieFertig,
-  kurzstatus,
-  MAX_SPIELER,
-  neuePartie,
-  rueckgaengig,
-  setzeWert,
-  type SpielstandK,
-  starte,
-} from './partie'
-import { bonus, gesamt, summeOben, summeUnten } from './regeln'
+import { ERWARTET_1, ERWARTET_2, SPIELER_1, SPIELER_2 } from '../k/beispielpartie'
+import { bonus, type FeldId, gesamt, KNIFFEL, summeOben, summeUnten } from '../k/regeln'
+import { bereinigeName, MAX_SPIELER, partieLogik, type Spielstand } from './partie'
+
+type SpielstandK = Spielstand<FeldId>
+const { aendere, amZug, endstand, istPartieFertig, kurzstatus, neuePartie, rueckgaengig, setzeWert, starte } =
+  partieLogik(KNIFFEL)
 
 describe('Neue Partie', () => {
   it('legt je Spieler einen leeren Block an', () => {

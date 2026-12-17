@@ -51,11 +51,16 @@ src/
   App.svelte             wählt Startmenü oder Spiel anhand der Adresse
   Start.svelte           Startmenü mit Spielkacheln + Versionsanzeige
   games/index.ts         Spieleliste (Registry)
-  games/<id>/            ein Ordner pro Spiel, Muster wie games/k/:
-    regeln.ts, partie.ts   Wertung und Spielablauf, rein + getestet
-    speicherformat.ts      Formatversion + Prüfung gespeicherter Daten, rein + getestet
-    zustand.svelte.ts      laufende Partie; speichert jede Änderung sofort
-    *.svelte               nur Anzeige und Aufrufe
+  games/<id>/            ein Ordner pro Spiel (k = Kniffel, kx = Kniffel Extreme, q = Qwixx)
+  games/wurfblock/       gemeinsamer Block für Kniffel-artige Spiele (k, kx):
+    regelwerk.ts           Spiel als Regelwerk (Kästchen, erlaubte Werte, Bonus, Chips)
+    wurf.ts                Wurf auswerten; erlaubte Werte aus allen verschiedenen Würfen
+    partie.ts              Spielablauf, „Am Zug", Chips, Rückgängig – rein + getestet
+    speicherformat.ts      Formatversion + Prüfung gespeicherter Daten – rein + getestet
+    zustand.svelte.ts      laufende Partie je Spiel; speichert jede Änderung sofort
+    *.svelte               nur Anzeige und Aufrufe (Spiel, Aufstellung, Block, …)
+  games/k/, games/kx/    felder.ts (IDs, Namen, Kurzregeln; ohne Abhängigkeiten),
+                         regeln.ts (Wertung + Regelwerk), beispielpartie.ts (Testdaten)
   lib/rangliste.ts       Plätze nach Punkten, Gleichstand teilt den Platz
   lib/speicher.ts        IndexedDB (DB-Name mit App-Präfix), Schlüssel = Spiel-ID
   lib/gespeichert.svelte.ts  Wert, der bei jeder Änderung gespeichert wird
@@ -71,22 +76,28 @@ src/
 1. Ordner `src/games/<id>/` anlegen. `<id>` klein, nur `a–z`, `0–9`, `-`.
    **Die ID nie mehr ändern**: Sie steckt in Adressen und gespeicherten Partien.
 2. Regeln in `src/games/<id>/regeln.ts` als reine Funktionen, dazu
-   `regeln.test.ts`.
-3. Block-Komponente `src/games/<id>/Spiel<Name>.svelte`. Den Rahmen mit
-   Zurück-Knopf und Titel setzt `App.svelte` automatisch drumherum. Die laufende
-   Partie liegt im Modul (`zustand.svelte.ts`), nicht in der Komponente, damit sie
-   einen Abstecher ins Startmenü übersteht.
-   Speichern: `new Gespeichert(<id>, leer, ausSpeicher, zuSpeicher)` wie in
-   `games/k/zustand.svelte.ts`, Formatprüfung wie `games/k/speicherformat.ts`.
+   `regeln.test.ts`. **Kniffel-artig** (Kästchen je Kombination, Spalte je
+   Spieler)? Dann nur `felder.ts` + `regeln.ts` mit einem `regelwerk(...)` wie in
+   `games/kx/`, Zustand `new WurfblockZustand('<id>', REGELWERK)` und eine
+   `Spiel<Name>.svelte`, die `wurfblock/Spiel.svelte` mit der Akzentfarbe
+   einbindet. Fertig.
+3. Sonst eigene Block-Komponente `src/games/<id>/Spiel<Name>.svelte`. Den Rahmen
+   mit Zurück-Knopf und Titel setzt `App.svelte` automatisch drumherum. Die
+   laufende Partie liegt im Modul (`zustand.svelte.ts`), nicht in der Komponente,
+   damit sie einen Abstecher ins Startmenü übersteht. Speichern über
+   `new Gespeichert(<id>, leer, ausSpeicher, zuSpeicher)` (siehe
+   `games/wurfblock/zustand.svelte.ts`).
    **Gespeicherte Formate nur mit neuer `FORMAT_VERSION` ändern**, sonst verlieren
-   installierte Apps ihre laufende Partie.
+   installierte Apps ihre laufende Partie. **Feld-IDs nie umbenennen**, nur die
+   angezeigten Namen (Beispiel: Kniffel-Feld `fuenferpasch` heißt „Kniffel").
 4. Eintrag in `SPIELE` in `src/games/index.ts` (id, Name, Untertitel, Akzent,
    Komponente, `zustand` für Laden + Kachel-Status) und den ID-Test in
    `src/games/index.test.ts` anpassen.
 5. `npm run verify` muss grün sein.
 
-Speichern und Rangliste liegen schon in `src/lib/`, weil beide Spiele sie brauchen.
-Weitere gemeinsame Teile erst herausziehen, wenn ein zweites Spiel sie braucht.
+Speichern und Rangliste liegen in `src/lib/`, der Kniffel-Block in
+`src/games/wurfblock/` (genutzt von k und kx). Weitere gemeinsame Teile erst
+herausziehen, wenn ein zweites Spiel sie braucht.
 
 ## Basis-Pfad & Deploy
 Live: **https://fgoos.github.io/punktum/**. Jeder Push auf `main` läuft durch

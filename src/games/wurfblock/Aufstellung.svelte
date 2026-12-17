@@ -2,10 +2,13 @@
 <script lang="ts">
   import { tick } from 'svelte'
   import { bereinigeName, MAX_NAME, MAX_SPIELER, standardName } from './partie'
-  import { spielK } from './zustand.svelte'
+  import type { WurfblockZustand } from './zustand.svelte'
+
+  let { zustand }: { zustand: WurfblockZustand } = $props()
 
   // Vorschlag: die Namen der letzten Partie, sonst zwei leere Felder.
-  let namen = $state<string[]>(spielK.letzteNamen.length > 0 ? [...spielK.letzteNamen] : ['', ''])
+  // svelte-ignore state_referenced_locally
+  let namen = $state<string[]>(zustand.letzteNamen.length > 0 ? [...zustand.letzteNamen] : ['', ''])
   let felder = $state<HTMLInputElement[]>([])
 
   async function hinzufuegen() {
@@ -29,7 +32,7 @@
 
   function starten(e: SubmitEvent) {
     e.preventDefault()
-    spielK.starten(namen)
+    zustand.starten(namen)
   }
 </script>
 

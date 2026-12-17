@@ -1,12 +1,12 @@
 <!-- Erscheint, sobald alle Blöcke voll sind. Rückgängig bleibt möglich (unten). -->
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { endstand, type PartieK } from './partie'
-  import { spielK } from './zustand.svelte'
+  import type { Partie } from './partie'
+  import type { WurfblockZustand } from './zustand.svelte'
 
-  let { partie }: { partie: PartieK } = $props()
+  let { zustand, partie }: { zustand: WurfblockZustand; partie: Partie } = $props()
 
-  const liste = $derived(endstand(partie))
+  const liste = $derived(zustand.logik.endstand(partie))
   let karte: HTMLElement
 
   // Das letzte Feld wird oft weit unten eingetragen: Ergebnis ins Bild holen.
@@ -25,8 +25,8 @@
     {/each}
   </ol>
   <div class="knoepfe">
-    <button class="haupt" onclick={() => spielK.starten(spielK.letzteNamen)}>Nochmal spielen</button>
-    <button onclick={() => spielK.beenden()}>Andere Spieler</button>
+    <button class="haupt" onclick={() => zustand.starten(zustand.letzteNamen)}>Nochmal spielen</button>
+    <button onclick={() => zustand.beenden()}>Andere Spieler</button>
   </div>
 </section>
 
