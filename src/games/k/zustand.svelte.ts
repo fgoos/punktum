@@ -1,4 +1,4 @@
-// Laufzeit-Zustand von Spiel K. Liegt im Modul, nicht in der Komponente: Wer kurz ins
+// Laufzeit-Zustand von Kniffel. Liegt im Modul, nicht in der Komponente: Wer kurz ins
 // Startmenü wechselt (oder auf Android „Zurück" drückt), findet die Partie unverändert vor.
 // Jede Änderung wird sofort gespeichert (IndexedDB), damit die Partie auch das Schließen
 // der App übersteht. Gerechnet und geprüft wird hier nichts – das machen partie.ts und

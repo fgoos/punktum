@@ -428,7 +428,7 @@ async function kaltstartUeberKachel(t) {
   await t.laden('') // wie ein frischer App-Start: Startmenü, ohne Adresse eines Spiels
   gleich(await t.js('__t.text(".kachel .status")'), 'Runde 7 von 13 · Rot ist dran', 'Startmenü: Kachel zeigt die laufende Partie')
   await t.bild('08-start-mit-partie')
-  await t.js('__t.klicke(".kachel", "Spiel K")')
+  await t.js('__t.klicke(".kachel", "Kniffel")')
   await warte(150)
   gleich(await blockBild(t), vorher, 'Antippen der Kachel setzt die Partie genau dort fort')
 }

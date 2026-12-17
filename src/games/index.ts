@@ -27,7 +27,7 @@ export type SpielZustand = {
 export const SPIELE: readonly SpielEintrag[] = [
   {
     id: 'k',
-    name: 'Spiel K',
+    name: 'Kniffel',
     untertitel: 'Fünf Würfel, dreizehn Felder',
     akzent: '#c8553d',
     komponente: SpielK,
@@ -35,7 +35,7 @@ export const SPIELE: readonly SpielEintrag[] = [
   },
   {
     id: 'q',
-    name: 'Spiel Q',
+    name: 'Qwixx',
     untertitel: 'Vier Farbreihen zum Ankreuzen',
     akzent: 'linear-gradient(#d84a4a 0 25%, #e3b62f 25% 50%, #3f9a5a 50% 75%, #3a72c4 75%)',
     komponente: SpielQ,

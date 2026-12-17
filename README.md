@@ -4,8 +4,8 @@ Digitaler Spielblock für Würfelspiele: Gewürfelt wird mit echten Würfeln am 
 die Punkte trägt man in der App ein, und die App rechnet. Läuft als Web-App (PWA)
 auf iPhone und Android, auch offline, ohne App Store.
 
-**Stand:** Version 0.1, noch nicht veröffentlicht. Spiel K ist spielbar (Block,
-Rückgängig, Speichern), Spiel Q folgt.
+**Stand:** Version 0.1. Kniffel ist spielbar (Block, Rückgängig, Speichern),
+Qwixx folgt.
 
 ## Installation auf dem Handy
 Die App liegt unter **https://fgoos.github.io/punktum/**. Eine Anleitung zum

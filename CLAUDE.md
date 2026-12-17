@@ -16,10 +16,11 @@ Einstieg: `PWA — Hub.md` (Stand, DoD, Arbeitspakete AP0–AP10, Entscheidungen
 ## Harte Regeln
 - **Das Repo ist öffentlich.** Keine Geheimnisse, keine echten Namen oder Daten
   in Code, Tests, Beispielen oder Screenshots. `.env*` ist ignoriert.
-- **Eigene Namen, eigener Look.** Die Spiele sind Kniffel- bzw. Qwixx-artig,
-  heißen aber nicht so (Markennamen der Verlage). Kein Logo, kein nachgebauter
-  Originalblock, Regeltexte in eigenen Worten. Arbeitstitel: Spiel K (`k`),
-  Spiel Q (`q`).
+- **Spielnamen ja, eigener Look.** Die Spiele heißen in der App so wie am Tisch
+  (Kniffel `k`, Qwixx `q`; Entscheidung Felix 2026-12-17, obwohl es Markennamen
+  der Verlage sind). Trotzdem: kein Logo, kein nachgebauter Originalblock,
+  Regeltexte und Anleitungen **in eigenen Worten** – nie aus den Anleitungen der
+  Verlage abschreiben (Urheberrecht).
 - **Nur Svelte 5 mit Runes**: `$state`, `$derived`, `$props`, `$effect`,
   `onclick={…}`, Snippets/`{@render}`. Keine Svelte-4-Syntax (`export let`, `$:`,
   `on:click`, `createEventDispatcher`, `<slot>`). `svelte.config.js` erzwingt

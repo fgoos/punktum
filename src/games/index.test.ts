@@ -28,7 +28,7 @@ describe('Spieleliste', () => {
   })
 
   it('findeSpiel liefert das Spiel oder nichts', () => {
-    expect(findeSpiel('q')?.name).toBe('Spiel Q')
+    expect(findeSpiel('q')?.name).toBe('Qwixx')
     expect(findeSpiel('gibtsnicht')).toBeUndefined()
   })
 })

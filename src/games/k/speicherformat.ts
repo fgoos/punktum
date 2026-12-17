@@ -1,4 +1,4 @@
-// Wie Spiel K gespeichert wird – und die Prüfung beim Laden. Gespeicherte Daten können von
+// Wie Kniffel gespeichert wird – und die Prüfung beim Laden. Gespeicherte Daten können von
 // einer älteren App-Version stammen oder beschädigt sein: Dann lieber neu anfangen als abstürzen.
 // Rein, ohne Svelte/DOM; getestet in speicherformat.test.ts.
 import { MAX_SPIELER, type Schritt, type SpielstandK } from './partie'

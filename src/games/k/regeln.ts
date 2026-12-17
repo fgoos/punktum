@@ -1,4 +1,4 @@
-// Regeln von Spiel K (Kniffel-artig) als reine Funktionen – ohne Svelte, ohne DOM.
+// Regeln von Kniffel als reine Funktionen – ohne Svelte, ohne DOM.
 // Die App würfelt nicht: Gespielt wird mit echten Würfeln, eingetragen wird von Hand.
 // Deshalb bietet der Block pro Feld nur Werte an, die mit fünf Würfeln überhaupt möglich sind.
 
@@ -35,7 +35,8 @@ export const FELD_INFO: Record<FeldId, { name: string; hinweis: string }> = {
   fullHouse: { name: 'Full House', hinweis: 'Drei gleiche und zwei gleiche: 25 Punkte' },
   kleineStrasse: { name: 'Kleine Straße', hinweis: 'Vier aufeinanderfolgende Zahlen: 30 Punkte' },
   grosseStrasse: { name: 'Große Straße', hinweis: 'Fünf aufeinanderfolgende Zahlen: 40 Punkte' },
-  fuenferpasch: { name: 'Fünferpasch', hinweis: 'Fünf gleiche: 50 Punkte' },
+  // ID bleibt „fuenferpasch" (steckt in gespeicherten Partien), angezeigt wird „Kniffel".
+  fuenferpasch: { name: 'Kniffel', hinweis: 'Fünf gleiche: 50 Punkte' },
   chance: { name: 'Chance', hinweis: 'Summe aller Würfel' },
 }
 

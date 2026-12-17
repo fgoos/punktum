@@ -1,4 +1,4 @@
-<!-- Spiel K (Kniffel-artig): erst die Aufstellung, dann der Block. -->
+<!-- Kniffel: erst die Aufstellung, dann der Block. -->
 <script lang="ts">
   import Aufstellung from './Aufstellung.svelte'
   import BlockK from './BlockK.svelte'
@@ -24,7 +24,7 @@
 
 <style>
   .spiel-k {
-    /* Akzentfarbe von Spiel K, wie die Kachel im Startmenü (games/index.ts) */
+    /* Akzentfarbe von Kniffel, wie die Kachel im Startmenü (games/index.ts) */
     --akzent: #c8553d;
     --akzent-hell: rgb(200 85 61 / 0.12);
   }

@@ -1,4 +1,4 @@
-// Eine Partie Spiel K: mehrere Spieler, je ein Block, dazu der Verlauf für „Rückgängig".
+// Eine Partie Kniffel: mehrere Spieler, je ein Block, dazu der Verlauf für „Rückgängig".
 // Reine Funktionen ohne Svelte/DOM; jede Änderung liefert einen neuen Stand zurück.
 import { rangliste } from '../../lib/rangliste'
 import { type Eintraege, eintragen, FELDER, type FeldId, gesamt, istFertig } from './regeln'
