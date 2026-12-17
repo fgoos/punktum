@@ -6,6 +6,7 @@ import { spielK } from './k/zustand.svelte'
 import SpielKX from './kx/SpielKX.svelte'
 import { spielKX } from './kx/zustand.svelte'
 import SpielQ from './q/SpielQ.svelte'
+import { spielQ } from './q/zustand.svelte'
 
 export type SpielEintrag = {
   /** Teil der Adresse und Schlüssel für gespeicherte Partien: nie mehr ändern. Nur a–z, 0–9, "-". */
@@ -49,6 +50,7 @@ export const SPIELE: readonly SpielEintrag[] = [
     untertitel: 'Vier Farbreihen zum Ankreuzen',
     akzent: 'linear-gradient(#d84a4a 0 25%, #e3b62f 25% 50%, #3f9a5a 50% 75%, #3a72c4 75%)',
     komponente: SpielQ,
+    zustand: spielQ,
   },
 ]
 

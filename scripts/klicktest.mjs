@@ -13,6 +13,8 @@ import { APP } from '../src/app-info.ts'
 import { FELD_INFO } from '../src/games/k/felder.ts'
 import * as KX from '../src/games/kx/beispielpartie.ts'
 import { FELD_INFO as KX_INFO } from '../src/games/kx/felder.ts'
+import * as Q from '../src/games/q/beispielpartie.ts'
+import { FARB_NAME } from '../src/games/q/regeln.ts'
 
 const REPO = join(import.meta.dirname, '..')
 const ARBEIT = join(REPO, '.klicktest')
@@ -198,6 +200,7 @@ const HELFER = `window.__t = {
   text(sel) { return document.querySelector(sel)?.textContent.replace(/\\s+/g, ' ').trim() ?? null },
   namen() { return [...document.querySelectorAll('thead th.name .kopfname')].map(t => t.textContent) },
   klicke(sel, text) { const b = [...document.querySelectorAll(sel)].find(x => !text || x.textContent.includes(text)); if (!b) throw new Error('fehlt: ' + sel + ' ' + (text ?? '')); b.click() },
+  qZelle(label) { const b = [...document.querySelectorAll('button.zahl')].find(x => { const l = x.getAttribute('aria-label'); return l === label || l.startsWith(label + ',') }); if (!b) throw new Error('Qwixx-Feld fehlt: ' + label); return b },
   tippeNamen(namen) { namen.forEach((n, i) => { const e = document.querySelector('#name-' + i); e.value = n; e.dispatchEvent(new Event('input', { bubbles: true })) }) },
 }; true`
 
@@ -496,6 +499,85 @@ async function kniffelExtreme(t) {
 }
 
 // ---------------------------------------------------------------------------
+// Qwixx (AP7/AP8): ein Block pro Handy
+
+async function qwixx(t) {
+  await t.laden('#/q')
+  gleich(await t.js('[...document.querySelectorAll(".spalte .kopf")].map(k => k.textContent)'), ['Rot', 'Gelb', 'Grün', 'Blau'], 'Qwixx: vier Farbspalten')
+  gleich(await t.js('document.querySelectorAll("button.zahl").length'), 44, '… mit je 11 Zahlen')
+  gleich(
+    await t.js('[...document.querySelectorAll(".spalte")].map(s => s.querySelector("button.zahl").textContent.trim())'),
+    ['2', '2', '12', '12'],
+    'Rot/Gelb beginnen mit 2, Grün/Blau mit 12',
+  )
+  gleich(await t.js('document.documentElement.scrollWidth <= innerWidth'), true, 'Qwixx passt ohne seitliches Scrollen (390 px)')
+  await t.bild('14-qwixx-leer')
+
+  await t.js('__t.qZelle("Rot 12").click()')
+  await warte(60)
+  gleich(
+    await t.js('[__t.text(".hinweis"), __t.qZelle("Rot 12").getAttribute("aria-label")]'),
+    ['Die 12 erst ab 5 Kreuzen in dieser Reihe', 'Rot 12'],
+    'ganz rechts erst ab 5 Kreuzen: Hinweis statt Kreuz',
+  )
+
+  for (const a of Q.BEISPIEL) {
+    if (a.art === 'kreuz') await t.js(`__t.qZelle(${JSON.stringify(FARB_NAME[a.farbe] + ' ' + a.zahl)}).click()`)
+    else await t.js('__t.klicke(".fehlwurf-knopf")')
+    await warte(40)
+    if (a.art === 'kreuz' && a.farbe === 'rot' && a.zahl === 6) {
+      gleich(
+        await t.js('[__t.qZelle("Rot 5").disabled, __t.qZelle("Rot 5").getAttribute("aria-label")]'),
+        [true, 'Rot 5, ausgelassen'],
+        'übersprungene Zahl ist ausgelassen und gesperrt',
+      )
+    }
+  }
+  gleich(await t.js('[...document.querySelectorAll(".reihenpunkte strong")].map(s => s.textContent)'), ['10', '6', '28', '36'], 'Reihenpunkte wie im Beispiel der Regel')
+  gleich(await t.js('__t.text(".abzug")'), '−10', '2 Fehlwürfe = −10')
+  gleich(await t.js('__t.text(".gesamt strong")'), String(Q.ERWARTET.gesamt), 'Gesamt 70 (= Beispiel der Regel)')
+  gleich(await t.js('!!document.querySelector(".schloss.selbst")'), true, 'Blau selbst abgeschlossen: Schloss zählt als Kreuz')
+  gleich(await t.js('!!document.querySelector(".ende")'), false, 'eine geschlossene Reihe: noch kein Spielende')
+  await t.bild('15-qwixx-beispiel')
+
+  t.confirmAntwort = true
+  await t.js('[...document.querySelectorAll(".schloss")][1].click()') // Gelb
+  await warte(80)
+  gleich(await t.js('__t.text(".ende p")'), 'Zwei Reihen sind geschlossen. Dein Ergebnis: 70 Punkte', 'Spielende, sobald zwei Reihen geschlossen sind')
+  gleich(await t.js('__t.qZelle("Gelb 11").disabled'), true, 'von anderen geschlossene Reihe ist gesperrt')
+  gleich(await t.js('__t.text(".rueckgaengig small")'), 'Gelb von anderen geschlossen', 'Rückgängig nennt die Aktion')
+  await t.js('scrollTo(0, 0)')
+  await t.bild('16-qwixx-spielende')
+  await t.js('__t.klicke(".rueckgaengig")')
+  await warte(60)
+  gleich(await t.js('!!document.querySelector(".ende")'), false, 'Rückgängig: kein Spielende mehr')
+
+  await t.send('Page.reload')
+  await t.bereit()
+  gleich(await t.js('[__t.text(".gesamt strong"), !!document.querySelector(".schloss.selbst")]'), ['70', true], 'Qwixx übersteht Neuladen')
+  await t.laden('')
+  gleich(
+    await t.js('[...document.querySelectorAll(".kachel")].at(-1).querySelector(".status")?.textContent'),
+    'Partie läuft · 70 Punkte',
+    'Kachel zeigt die laufende Qwixx-Partie',
+  )
+
+  await t.laden('#/q')
+  await t.js('__t.klicke(".neu")')
+  await warte(60)
+  gleich(await t.js('__t.text(".gesamt strong")'), '0', 'Neue Partie: leerer Block')
+  for (let i = 0; i < 4; i++) {
+    await t.js('__t.klicke(".fehlwurf-knopf")')
+    await warte(30)
+  }
+  gleich(
+    await t.js('[__t.text(".ende p"), document.querySelector(".fehlwurf-knopf").disabled]'),
+    ['Vier Fehlwürfe. Dein Ergebnis: -20 Punkte', true],
+    'Spielende beim vierten Fehlwurf, kein fünfter möglich',
+  )
+}
+
+// ---------------------------------------------------------------------------
 // AP6: Partie speichern
 
 /** Was auf dem Block steht – zum Vergleich vor und nach Neustarts. */
@@ -581,7 +663,7 @@ async function kaputteDaten(t) {
   await t.laden('')
   gleich(
     await t.js('[...document.querySelectorAll(".kachel")].map(k => k.querySelector(".status")?.textContent ?? null)'),
-    [null, 'Partie beendet · Endstand ansehen', null],
+    [null, 'Partie beendet · Endstand ansehen', 'Spielende · -20 Punkte'],
     '… die Kniffel-Kachel meldet keine Partie, Kniffel Extreme bleibt unberührt',
   )
 }
@@ -637,6 +719,7 @@ try {
   await nochmalUndBeenden(t)
   await vieleUndWenigeSpieler(t)
   await kniffelExtreme(t)
+  await qwixx(t)
   await kaputteDaten(t)
   await offline(t, vorschau)
 } catch (fehler) {

@@ -61,6 +61,9 @@ src/
     *.svelte               nur Anzeige und Aufrufe (Spiel, Aufstellung, Block, …)
   games/k/, games/kx/    felder.ts (IDs, Namen, Kurzregeln; ohne Abhängigkeiten),
                          regeln.ts (Wertung + Regelwerk), beispielpartie.ts (Testdaten)
+  games/q/               Qwixx, ein Block pro Handy: regeln.ts (rein, ohne Abhängigkeiten;
+                         gespeichert wird die Liste der Aktionen, beim Laden nachgespielt
+                         = regelgeprüft), zustand.svelte.ts, SpielQ.svelte
   lib/rangliste.ts       Plätze nach Punkten, Gleichstand teilt den Platz
   lib/speicher.ts        IndexedDB (DB-Name mit App-Präfix), Schlüssel = Spiel-ID
   lib/gespeichert.svelte.ts  Wert, der bei jeder Änderung gespeichert wird
