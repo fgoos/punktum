@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest'
+import { leseRoute, spielLink } from '../lib/route'
+import { findeSpiel, SPIELE } from './index'
+
+describe('Spieleliste', () => {
+  it('enthält beide Spiele der ersten Version', () => {
+    expect(SPIELE.map((s) => s.id)).toEqual(['k', 'q'])
+  })
+
+  it('jede ID ist eindeutig', () => {
+    const ids = SPIELE.map((s) => s.id)
+    expect(new Set(ids).size).toBe(ids.length)
+  })
+
+  it('jede ID taugt als Adresse', () => {
+    for (const { id } of SPIELE) {
+      expect(id).toMatch(/^[a-z0-9-]+$/)
+      expect(leseRoute(spielLink(id))).toEqual({ seite: 'spiel', spielId: id })
+    }
+  })
+
+  it('jedes Spiel hat Name, Untertitel und Komponente', () => {
+    for (const spiel of SPIELE) {
+      expect(spiel.name.trim()).not.toBe('')
+      expect(spiel.untertitel.trim()).not.toBe('')
+      expect(spiel.komponente).toBeTypeOf('function')
+    }
+  })
+
+  it('findeSpiel liefert das Spiel oder nichts', () => {
+    expect(findeSpiel('q')?.name).toBe('Spiel Q')
+    expect(findeSpiel('gibtsnicht')).toBeUndefined()
+  })
+})

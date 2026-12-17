@@ -1,0 +1,22 @@
+<script lang="ts">
+  import Start from './Start.svelte'
+  import { findeSpiel } from './games'
+  import SpielRahmen from './lib/SpielRahmen.svelte'
+  import UpdateHinweis from './lib/UpdateHinweis.svelte'
+  import { router } from './lib/router.svelte'
+
+  // Unbekannte Spiel-Adressen landen im Startmenü.
+  const spiel = $derived(
+    router.route.seite === 'spiel' ? findeSpiel(router.route.spielId) : undefined,
+  )
+</script>
+
+{#if spiel}
+  <SpielRahmen titel={spiel.name}>
+    <spiel.komponente />
+  </SpielRahmen>
+{:else}
+  <Start />
+{/if}
+
+<UpdateHinweis />

@@ -1,0 +1,89 @@
+# punkteblock — Code zu Projekt 17 (PWA)
+
+Digitaler Spielblock für Würfelspiele, gespielt mit **echten Würfeln**: Man trägt
+in der App ein, die App rechnet. Läuft als PWA auf iOS und Android, offline,
+ausgeliefert über GitHub Pages. „Punkteblock" ist ein **Arbeitstitel**.
+
+## Konzept, Entscheidungen & Log leben im Obsidian-Vault
+Vault-Projektordner: Projekt 17 im Obsidian-Projekte-Vault. Der Pfad steht bewusst nicht im
+öffentlichen Repo; die Hub-Notiz findet man per Dateisuche nach `PWA — Hub.md`.
+Einstieg: `PWA — Hub.md` (Stand, DoD, Arbeitspakete AP0–AP10, Entscheidungen E1–E14, Log).
+
+- **Nach jedem abgeschlossenen AP: Log-Zeile in den Hub**, nicht hierher.
+- Entscheidungen gehören in den Hub; die README hier nur für Betrieb.
+- **Niemals** ins Second-Brain-Vault schreiben.
+
+## Harte Regeln
+- **Das Repo ist öffentlich.** Keine Geheimnisse, keine echten Namen oder Daten
+  in Code, Tests, Beispielen oder Screenshots. `.env*` ist ignoriert.
+- **Eigene Namen, eigener Look.** Die Spiele sind Kniffel- bzw. Qwixx-artig,
+  heißen aber nicht so (Markennamen der Verlage). Kein Logo, kein nachgebauter
+  Originalblock, Regeltexte in eigenen Worten. Arbeitstitel: Spiel K (`k`),
+  Spiel Q (`q`).
+- **Nur Svelte 5 mit Runes**: `$state`, `$derived`, `$props`, `$effect`,
+  `onclick={…}`, Snippets/`{@render}`. Keine Svelte-4-Syntax (`export let`, `$:`,
+  `on:click`, `createEventDispatcher`, `<slot>`). `svelte.config.js` erzwingt
+  `runes: true`, `npm run check` meldet Verstöße.
+- **Regeln als reine Funktionen mit Tests.** Wertungslogik steckt in `.ts`-Dateien
+  ohne Svelte/DOM und hat Vitest-Tests. Komponenten zeigen an und rufen auf,
+  rechnen aber nicht selbst.
+- **Lokaler Speicher nur mit Präfix** `APP.speicherPraefix` aus `src/app-info.ts`:
+  Alle Seiten unter `fgoos.github.io` teilen sich einen Speicher.
+- **Wenige Abhängigkeiten.** Neue npm-Pakete nur mit Begründung.
+- Oberfläche auf Deutsch, Bedienung für Handys (große Tippflächen, Safe-Area).
+
+## Befehle
+| Befehl | Zweck |
+|---|---|
+| `npm run dev` | lokaler Entwicklungsserver |
+| `npm test` | Vitest einmal (`npm run test:watch` fortlaufend) |
+| `npm run check` | Typprüfung inkl. Svelte |
+| `npm run build` | Produktions-Build nach `dist/` (inkl. Service Worker) |
+| `npm run verify` | check + test + build — **muss vor jedem Commit grün sein** |
+| `npm run icons` | App-Icons aus `public/favicon.svg` neu erzeugen |
+
+## Aufbau
+```
+src/
+  app-info.ts            Name, Farben, Speicher-Präfix (einzige Stelle)
+  App.svelte             wählt Startmenü oder Spiel anhand der Adresse
+  Start.svelte           Startmenü mit Spielkacheln + Versionsanzeige
+  games/index.ts         Spieleliste (Registry)
+  games/<id>/            ein Ordner pro Spiel
+  lib/route.ts           Hash-Adressen (#/k), rein + getestet
+  lib/router.svelte.ts   aktuelle Adresse als $state
+  lib/navigation.ts      „Zurück zum Startmenü" ohne doppelte Verlaufseinträge
+  lib/SpielRahmen.svelte Kopfzeile mit Zurück-Knopf um jedes Spiel
+  lib/UpdateHinweis.svelte  „Neue Version – neu laden" (registerType: prompt)
+  lib/version.ts         sichtbare Version: package.json + Commit
+```
+
+## So kommt ein neues Spiel dazu
+1. Ordner `src/games/<id>/` anlegen. `<id>` klein, nur `a–z`, `0–9`, `-`.
+   **Die ID nie mehr ändern**: Sie steckt in Adressen und gespeicherten Partien.
+2. Regeln in `src/games/<id>/regeln.ts` als reine Funktionen, dazu
+   `regeln.test.ts`.
+3. Block-Komponente `src/games/<id>/Spiel<Name>.svelte`. Den Rahmen mit
+   Zurück-Knopf und Titel setzt `App.svelte` automatisch drumherum.
+4. Eintrag in `SPIELE` in `src/games/index.ts` (id, Name, Untertitel, Akzent,
+   Komponente) und den ID-Test in `src/games/index.test.ts` anpassen.
+5. `npm run verify` muss grün sein.
+
+Gemeinsame Teile (z. B. Speichern) erst herausziehen, wenn ein zweites Spiel sie
+braucht, dann nach `src/lib/`.
+
+## Basis-Pfad & Deploy
+`base` kommt aus der Umgebungsvariable `BASE_PATH` (Standard `/`). Für GitHub Pages
+setzt der Workflow `BASE_PATH=/<repo>/` (AP2). Manifest-`start_url`/`scope` und der
+Service-Worker-Scope folgen automatisch. Die Versionsanzeige nimmt in GitHub
+Actions den Commit aus `GITHUB_SHA`.
+
+Die Content-Security-Policy steht als `<meta>` im gebauten `index.html` (Pages
+erlaubt keine eigenen Header) und lässt nur eigene Skripte zu. Keine fremden
+Skripte, Schriften oder Tracker einbinden.
+
+## Umbenennen (nur vor dem ersten echten Installieren!)
+`src/app-info.ts` (Name, Kurzname, Speicher-Präfix), `name` in `package.json`,
+Ordner `~/Code/<name>/`, Repo-Name und `BASE_PATH` im Workflow. Nach dem ersten
+Installieren bricht ein neuer Name die installierten Apps, und ein neues Präfix
+verliert gespeicherte Partien.
