@@ -49,7 +49,11 @@ src/
   App.svelte             wählt Startmenü oder Spiel anhand der Adresse
   Start.svelte           Startmenü mit Spielkacheln + Versionsanzeige
   games/index.ts         Spieleliste (Registry)
-  games/<id>/            ein Ordner pro Spiel
+  games/<id>/            ein Ordner pro Spiel, Muster wie games/k/:
+    regeln.ts, partie.ts   Wertung und Spielablauf, rein + getestet
+    zustand.svelte.ts      laufende Partie als $state.raw (unveränderliche Stände)
+    *.svelte               nur Anzeige und Aufrufe
+  lib/rangliste.ts       Plätze nach Punkten, Gleichstand teilt den Platz
   lib/route.ts           Hash-Adressen (#/k), rein + getestet
   lib/router.svelte.ts   aktuelle Adresse als $state
   lib/navigation.ts      „Zurück zum Startmenü" ohne doppelte Verlaufseinträge
@@ -64,7 +68,9 @@ src/
 2. Regeln in `src/games/<id>/regeln.ts` als reine Funktionen, dazu
    `regeln.test.ts`.
 3. Block-Komponente `src/games/<id>/Spiel<Name>.svelte`. Den Rahmen mit
-   Zurück-Knopf und Titel setzt `App.svelte` automatisch drumherum.
+   Zurück-Knopf und Titel setzt `App.svelte` automatisch drumherum. Die laufende
+   Partie liegt im Modul (`zustand.svelte.ts`), nicht in der Komponente, damit sie
+   einen Abstecher ins Startmenü übersteht.
 4. Eintrag in `SPIELE` in `src/games/index.ts` (id, Name, Untertitel, Akzent,
    Komponente) und den ID-Test in `src/games/index.test.ts` anpassen.
 5. `npm run verify` muss grün sein.

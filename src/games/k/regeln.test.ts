@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { ERWARTET_1, ERWARTET_2, SPIELER_1, SPIELER_2, type Zug } from './beispielpartie'
 import {
   bonus,
+  bonusStand,
   type Eintraege,
   eintragen,
   erlaubteWerte,
@@ -125,38 +127,39 @@ describe('Summen und Bonus', () => {
     const e: Eintraege = { sechser: 30, fuenfer: 25, vierer: 12, chance: 20 }
     expect(gesamt(e)).toBe(67 + 35 + 20)
   })
+
+  it('Bonus-Stand: offen mit fehlenden Punkten, erreicht oder verpasst', () => {
+    expect(bonusStand({})).toEqual({ stand: 'offen', fehlt: 63 })
+    expect(bonusStand({ sechser: 18, fuenfer: 15 })).toEqual({ stand: 'offen', fehlt: 30 })
+    expect(bonusStand({ sechser: 30, fuenfer: 25, vierer: 8 })).toEqual({ stand: 'erreicht' })
+    // oben komplett mit 60
+    expect(bonusStand({ einser: 2, zweier: 8, dreier: 6, vierer: 16, fuenfer: 10, sechser: 18 })).toEqual({
+      stand: 'verpasst',
+    })
+  })
+
+  it('Bonus-Stand: „verpasst", sobald er auch mit Fünfen in allen leeren Feldern nicht mehr reicht', () => {
+    // Nur die Sechser sind noch frei (höchstens 30). 32 + 30 = 62 → verpasst; 33 + 30 = 63 → noch offen
+    const ohneSechser = { einser: 2, zweier: 4, dreier: 6, vierer: 8, fuenfer: 12 } // 32
+    expect(bonusStand(ohneSechser)).toEqual({ stand: 'verpasst' })
+    expect(bonusStand({ ...ohneSechser, einser: 3 })).toEqual({ stand: 'offen', fehlt: 30 })
+  })
 })
 
 describe('Beispielpartie zu zweit, von Hand gerechnet', () => {
-  // Spieler 1, oben: 3 + 6 + 9 + 12 + 15 + 18 = 63  → genau Bonusschwelle → +35 = 98
-  //            unten: 22 + 0 + 25 + 30 + 40 + 50 + 23 = 190
-  //            gesamt: 98 + 190 = 288
-  const spieler1: [FeldId, number][] = [
-    ['einser', 3], ['zweier', 6], ['dreier', 9], ['vierer', 12], ['fuenfer', 15], ['sechser', 18],
-    ['dreierpasch', 22], ['viererpasch', 0], ['fullHouse', 25], ['kleineStrasse', 30],
-    ['grosseStrasse', 40], ['fuenferpasch', 50], ['chance', 23],
-  ]
-  // Spieler 2, oben: 2 + 8 + 6 + 16 + 10 + 18 = 60  → knapp unter der Schwelle → kein Bonus
-  //            unten: 17 + 26 + 25 + 0 + 40 + 0 + 21 = 129
-  //            gesamt: 60 + 129 = 189
-  const spieler2: [FeldId, number][] = [
-    ['einser', 2], ['zweier', 8], ['dreier', 6], ['vierer', 16], ['fuenfer', 10], ['sechser', 18],
-    ['dreierpasch', 17], ['viererpasch', 26], ['fullHouse', 25], ['kleineStrasse', 0],
-    ['grosseStrasse', 40], ['fuenferpasch', 0], ['chance', 21],
-  ]
   // Wie am Tisch: Feld für Feld über eintragen(), damit jede Eingabe geprüft wird.
-  const spiele = (zuege: [FeldId, number][]) =>
+  const spiele = (zuege: readonly Zug[]) =>
     zuege.reduce<Eintraege>((block, [feld, wert]) => eintragen(block, feld, wert), {})
 
   it('Spieler 1: 63 oben, Bonus 35, 190 unten, 288 gesamt', () => {
-    const b = spiele(spieler1)
-    expect([summeOben(b), bonus(b), summeUnten(b), gesamt(b)]).toEqual([63, 35, 190, 288])
+    const b = spiele(SPIELER_1)
+    expect([summeOben(b), bonus(b), summeUnten(b), gesamt(b)]).toEqual(ERWARTET_1)
     expect(istFertig(b)).toBe(true)
   })
 
   it('Spieler 2: 60 oben, kein Bonus, 129 unten, 189 gesamt', () => {
-    const b = spiele(spieler2)
-    expect([summeOben(b), bonus(b), summeUnten(b), gesamt(b)]).toEqual([60, 0, 129, 189])
+    const b = spiele(SPIELER_2)
+    expect([summeOben(b), bonus(b), summeUnten(b), gesamt(b)]).toEqual(ERWARTET_2)
     expect(istFertig(b)).toBe(true)
   })
 })

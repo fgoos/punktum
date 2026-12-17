@@ -20,6 +20,8 @@ export type FeldId = FeldOben | FeldUnten
 
 export const FELDER: readonly FeldId[] = [...FELDER_OBEN, ...FELDER_UNTEN]
 
+export const istOben = (feld: FeldId): feld is FeldOben => (FELDER_OBEN as readonly FeldId[]).includes(feld)
+
 /** Name und Kurzregel je Feld, in eigenen Worten. */
 export const FELD_INFO: Record<FeldId, { name: string; hinweis: string }> = {
   einser: { name: 'Einser', hinweis: 'Summe aller Einser' },
@@ -41,7 +43,7 @@ export const BONUS_SCHWELLE = 63
 export const BONUS_PUNKTE = 35
 export const PUNKTE = { fullHouse: 25, kleineStrasse: 30, grosseStrasse: 40, fuenferpasch: 50 } as const
 
-const AUGENZAHL: Record<FeldOben, number> = {
+export const AUGENZAHL: Record<FeldOben, number> = {
   einser: 1,
   zweier: 2,
   dreier: 3,
@@ -171,3 +173,17 @@ export const bonus = (e: Eintraege) => (summeOben(e) >= BONUS_SCHWELLE ? BONUS_P
 export const summeUnten = (e: Eintraege) => summe(e, FELDER_UNTEN)
 export const gesamt = (e: Eintraege) => summeOben(e) + bonus(e) + summeUnten(e)
 export const istFertig = (e: Eintraege) => FELDER.every((feld) => e[feld] !== undefined)
+
+export type BonusStand = { stand: 'erreicht' } | { stand: 'verpasst' } | { stand: 'offen'; fehlt: number }
+
+/**
+ * Wie es um den Bonus steht. „Verpasst" gilt schon, sobald er selbst mit fünf gleichen
+ * Würfeln in allen noch leeren oberen Feldern nicht mehr zu schaffen ist.
+ */
+export function bonusStand(e: Eintraege): BonusStand {
+  const oben = summeOben(e)
+  if (oben >= BONUS_SCHWELLE) return { stand: 'erreicht' }
+  const nochMoeglich = FELDER_OBEN.reduce((s, feld) => s + (e[feld] === undefined ? 5 * AUGENZAHL[feld] : 0), 0)
+  if (oben + nochMoeglich < BONUS_SCHWELLE) return { stand: 'verpasst' }
+  return { stand: 'offen', fehlt: BONUS_SCHWELLE - oben }
+}

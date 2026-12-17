@@ -1,0 +1,167 @@
+<!-- Wer spielt mit? Namen eingeben, dann startet der Block. -->
+<script lang="ts">
+  import { tick } from 'svelte'
+  import { bereinigeName, MAX_NAME, MAX_SPIELER, standardName } from './partie'
+  import { spielK } from './zustand.svelte'
+
+  // Vorschlag: die Namen der letzten Partie, sonst zwei leere Felder.
+  let namen = $state<string[]>(spielK.letzteNamen.length > 0 ? [...spielK.letzteNamen] : ['', ''])
+  let felder = $state<HTMLInputElement[]>([])
+
+  async function hinzufuegen() {
+    if (namen.length >= MAX_SPIELER) return
+    namen.push('')
+    await tick()
+    felder[namen.length - 1]?.focus()
+  }
+
+  function entfernen(i: number) {
+    if (namen.length > 1) namen.splice(i, 1)
+  }
+
+  // „Weiter" auf der Handytastatur springt ins nächste Feld, statt die Partie zu starten.
+  function beiTaste(e: KeyboardEvent, i: number) {
+    if (e.key === 'Enter' && i < namen.length - 1) {
+      e.preventDefault()
+      felder[i + 1]?.focus()
+    }
+  }
+
+  function starten(e: SubmitEvent) {
+    e.preventDefault()
+    spielK.starten(namen)
+  }
+</script>
+
+<form class="aufstellung" onsubmit={starten}>
+  <h2>Wer spielt mit?</h2>
+
+  <ol>
+    {#each namen as _, i}
+      <li>
+        <label for="name-{i}" class="nr">{i + 1}</label>
+        <input
+          id="name-{i}"
+          bind:this={felder[i]}
+          bind:value={namen[i]}
+          placeholder={standardName(i)}
+          maxlength={MAX_NAME}
+          autocomplete="off"
+          autocapitalize="words"
+          spellcheck="false"
+          enterkeyhint={i < namen.length - 1 ? 'next' : 'go'}
+          onkeydown={(e) => beiTaste(e, i)}
+        />
+        {#if namen.length > 1}
+          <button
+            type="button"
+            class="entfernen"
+            aria-label="{bereinigeName(namen[i], i)} entfernen"
+            onclick={() => entfernen(i)}>×</button
+          >
+        {/if}
+      </li>
+    {/each}
+  </ol>
+
+  {#if namen.length < MAX_SPIELER}
+    <button type="button" class="hinzufuegen" onclick={hinzufuegen}>+ Spieler hinzufügen</button>
+  {/if}
+
+  <button type="submit" class="los">Partie starten</button>
+
+  <p class="hinweis">
+    Ein Handy für alle: einfach herumreichen. Wer lieber am eigenen Handy spielt, trägt nur sich
+    selbst ein.
+  </p>
+</form>
+
+<style>
+  .aufstellung {
+    display: grid;
+    gap: 0.75rem;
+    padding: 1.25rem 0 calc(1.5rem + env(safe-area-inset-bottom));
+  }
+  h2 {
+    margin: 0 0 0.25rem;
+    font-size: 1.35rem;
+  }
+  ol {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .nr {
+    flex: 0 0 1.75rem;
+    height: 1.75rem;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--akzent);
+    color: #fff;
+    font-size: 0.9rem;
+    font-weight: 700;
+  }
+  input {
+    flex: 1;
+    min-width: 0;
+    height: 3rem;
+    padding: 0 0.85rem;
+    border: 1px solid var(--linie);
+    border-radius: 0.75rem;
+    background: var(--karte);
+    color: inherit;
+    /* mindestens 16 px, sonst zoomt iOS beim Antippen */
+    font: inherit;
+    font-size: 1.05rem;
+  }
+  input:focus {
+    outline: 2px solid var(--akzent);
+    outline-offset: 1px;
+  }
+  .entfernen {
+    flex: 0 0 3rem;
+    height: 3rem;
+    border: 0;
+    border-radius: 0.75rem;
+    background: none;
+    color: var(--tinte-leise);
+    font-size: 1.5rem;
+    line-height: 1;
+  }
+  .hinzufuegen,
+  .los {
+    height: 3.25rem;
+    border-radius: 0.9rem;
+    font: inherit;
+    font-weight: 700;
+  }
+  .hinzufuegen {
+    border: 2px dashed var(--linie);
+    background: none;
+    color: var(--tinte-leise);
+  }
+  .los {
+    margin-top: 0.5rem;
+    border: 0;
+    background: var(--akzent);
+    color: #fff;
+    font-size: 1.1rem;
+  }
+  .los:active,
+  .hinzufuegen:active {
+    transform: scale(0.98);
+  }
+  .hinweis {
+    margin: 0.25rem 0 0;
+    font-size: 0.9rem;
+    color: var(--tinte-leise);
+  }
+</style>

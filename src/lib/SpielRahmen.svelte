@@ -18,10 +18,14 @@
   .spielkopf {
     position: sticky;
     top: 0;
+    z-index: 5;
     display: grid;
     grid-template-columns: 1fr auto 1fr;
     align-items: center;
-    padding: calc(0.5rem + env(safe-area-inset-top)) 0.75rem 0.5rem;
+    /* feste Höhe, damit Inhalte (z. B. Spaltenköpfe) genau darunter stehen bleiben können */
+    height: var(--kopf-hoehe);
+    padding: env(safe-area-inset-top) calc(0.75rem + env(safe-area-inset-right)) 0
+      calc(0.75rem + env(safe-area-inset-left));
     background: var(--papier);
     border-bottom: 1px solid var(--linie);
   }
