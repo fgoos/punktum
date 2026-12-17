@@ -1,8 +1,8 @@
-# punkteblock — Code zu Projekt 17 (PWA)
+# punktum — Code zu Projekt 17 (PWA)
 
 Digitaler Spielblock für Würfelspiele, gespielt mit **echten Würfeln**: Man trägt
 in der App ein, die App rechnet. Läuft als PWA auf iOS und Android, offline,
-ausgeliefert über GitHub Pages. „Punkteblock" ist ein **Arbeitstitel**.
+ausgeliefert über GitHub Pages. Name: **Punktum** (festgelegt 2026-12-17, E13).
 
 ## Konzept, Entscheidungen & Log leben im Obsidian-Vault
 Vault-Projektordner: Projekt 17 im Obsidian-Projekte-Vault. Der Pfad steht bewusst nicht im
@@ -84,8 +84,8 @@ src/
    `src/games/index.test.ts` anpassen.
 5. `npm run verify` muss grün sein.
 
-Gemeinsame Teile (z. B. Speichern) erst herausziehen, wenn ein zweites Spiel sie
-braucht, dann nach `src/lib/`.
+Speichern und Rangliste liegen schon in `src/lib/`, weil beide Spiele sie brauchen.
+Weitere gemeinsame Teile erst herausziehen, wenn ein zweites Spiel sie braucht.
 
 ## Basis-Pfad & Deploy
 `base` kommt aus der Umgebungsvariable `BASE_PATH` (Standard `/`). Für GitHub Pages

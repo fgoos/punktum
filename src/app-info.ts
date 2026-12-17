@@ -1,11 +1,11 @@
 // Zentrale App-Angaben – die einzige Stelle für Name und Farben.
-// „Punkteblock" ist ein Arbeitstitel. Umbenennen: siehe CLAUDE.md, Abschnitt „Umbenennen".
+// Name „Punktum" (Punkte + „und damit Punktum"), festgelegt 2026-12-17. Umbenennen: siehe CLAUDE.md.
 export const APP = {
-  name: 'Punkteblock',
-  kurzname: 'Punkteblock',
+  name: 'Punktum',
+  kurzname: 'Punktum',
   beschreibung: 'Digitaler Spielblock für Würfelspiele mit echten Würfeln',
   // Präfix für alles, was lokal gespeichert wird (gemeinsamer Origin fgoos.github.io).
-  speicherPraefix: 'punkteblock:',
+  speicherPraefix: 'punktum:',
   farben: {
     thema: '#f7f3ea', // Statusleiste/Browser-UI
     hintergrund: '#f7f3ea', // Startbildschirm beim Öffnen

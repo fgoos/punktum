@@ -1,10 +1,11 @@
-# Punkteblock (Arbeitstitel)
+# Punktum
 
 Digitaler Spielblock für Würfelspiele: Gewürfelt wird mit echten Würfeln am Tisch,
 die Punkte trägt man in der App ein, und die App rechnet. Läuft als Web-App (PWA)
 auf iPhone und Android, auch offline, ohne App Store.
 
-**Stand:** Grundgerüst (Version 0.1). Die Spielblöcke folgen.
+**Stand:** Version 0.1, noch nicht veröffentlicht. Spiel K ist spielbar (Block,
+Rückgängig, Speichern), Spiel Q folgt.
 
 ## Installation auf dem Handy
 Folgt, sobald die App online ist.
@@ -16,6 +17,7 @@ Voraussetzung: Node 24.
 npm install
 npm run dev      # lokaler Entwicklungsserver
 npm run verify   # Typprüfung, Tests und Build
+npm run klicktest  # App in headless Chrome bedienen (braucht Chrome)
 ```
 
 Aufbau und Regeln für Beiträge: siehe [CLAUDE.md](CLAUDE.md).
