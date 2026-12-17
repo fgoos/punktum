@@ -30,3 +30,6 @@ dist-ssr
 # vite-plugin-pwa (Service Worker im Dev-Modus)
 dev-dist
 coverage
+
+# Klicktest: Build, Chrome-Profil und Screenshots
+.klicktest

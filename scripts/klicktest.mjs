@@ -1,0 +1,433 @@
+// Klicktest: bedient die fertig gebaute App wie ein Mensch – in headless Chrome mit
+// iPhone-Maßen, gegen den Produktions-Build (mit CSP und Service Worker).
+// Ohne zusätzliche Pakete: Chrome wird über das DevTools-Protokoll gesteuert
+// (WebSocket ist in Node eingebaut). Aufruf: npm run klicktest
+//
+// Chrome wird gesucht unter CHROME_PFAD oder an den üblichen Orten (macOS, Linux).
+// Screenshots landen in .klicktest/bilder/ (nicht im Repo).
+import { spawn, spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { ERWARTET_1, ERWARTET_2, SPIELER_1, SPIELER_2 } from '../src/games/k/beispielpartie.ts'
+import { FELD_INFO } from '../src/games/k/regeln.ts'
+
+const REPO = join(import.meta.dirname, '..')
+const ARBEIT = join(REPO, '.klicktest')
+const BILDER = join(ARBEIT, 'bilder')
+const BASIS = '/klicktest/' // beliebiger Unterpfad, wie später auf GitHub Pages
+const PREVIEW_PORT = 4180
+const CDP_PORT = 9340
+const URL0 = `http://localhost:${PREVIEW_PORT}${BASIS}`
+const VITE = join(REPO, 'node_modules', '.bin', 'vite')
+const CHROME =
+  process.env.CHROME_PFAD ??
+  [
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/usr/bin/google-chrome',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+  ].find((p) => existsSync(p))
+
+if (!CHROME) {
+  console.error('Chrome nicht gefunden. Pfad per CHROME_PFAD angeben.')
+  process.exit(2)
+}
+
+const warte = (ms) => new Promise((r) => setTimeout(r, ms))
+
+// ---------------------------------------------------------------------------
+// Prüfungen sammeln
+
+const ergebnisse = []
+function pruefe(ok, text, ist) {
+  ergebnisse.push({ ok, text })
+  console.log(`${ok ? 'OK  ' : 'FEHL'} ${text}${ok ? '' : `  (ist: ${JSON.stringify(ist)})`}`)
+}
+const gleich = (ist, soll, text) => pruefe(JSON.stringify(ist) === JSON.stringify(soll), text, ist)
+
+// ---------------------------------------------------------------------------
+// Build und Vorschau-Server
+
+function bauen() {
+  const r = spawnSync(VITE, ['build', '--outDir', join(ARBEIT, 'dist'), '--emptyOutDir', '--logLevel', 'error'], {
+    cwd: REPO,
+    env: { ...process.env, BASE_PATH: BASIS },
+    stdio: 'inherit',
+  })
+  if (r.status !== 0) throw new Error('Build fehlgeschlagen')
+}
+
+function starteVorschau() {
+  // --bypass-lock: Vite erlaubt sonst nur einen Vorschau-Server je Projekt. Der Klicktest
+  // hat eigenen Build-Ordner und Port, darf also neben einer laufenden Vorschau starten.
+  const p = spawn(
+    VITE,
+    ['preview', '--outDir', join(ARBEIT, 'dist'), '--port', String(PREVIEW_PORT), '--strictPort', '--bypass-lock'],
+    { cwd: REPO, env: { ...process.env, BASE_PATH: BASIS }, stdio: ['ignore', 'ignore', 'pipe'] },
+  )
+  p.fehlertext = ''
+  p.stderr.on('data', (d) => (p.fehlertext += d))
+  return p
+}
+
+async function bisErreichbar(url, versuche = 75) {
+  for (let i = 0; i < versuche; i++) {
+    try {
+      if ((await fetch(url)).ok) return
+    } catch {}
+    await warte(200)
+  }
+  throw new Error('nicht erreichbar: ' + url)
+}
+
+// ---------------------------------------------------------------------------
+// Chrome über das DevTools-Protokoll
+
+/** Startet Chrome (Profil bleibt zwischen Starts erhalten) und verbindet sich mit dem Tab. */
+async function starteChrome() {
+  const prozess = spawn(
+    CHROME,
+    [
+      '--headless=new',
+      '--disable-gpu',
+      '--no-first-run',
+      '--no-default-browser-check',
+      `--remote-debugging-port=${CDP_PORT}`,
+      `--user-data-dir=${join(ARBEIT, 'profil')}`,
+      'about:blank',
+    ],
+    { stdio: 'ignore' },
+  )
+  await bisErreichbar(`http://localhost:${CDP_PORT}/json/version`)
+  const ziel = (await (await fetch(`http://localhost:${CDP_PORT}/json/list`)).json()).find((z) => z.type === 'page')
+  const ws = new WebSocket(ziel.webSocketDebuggerUrl)
+  await new Promise((ok, fehler) => ((ws.onopen = ok), (ws.onerror = fehler)))
+
+  const t = { prozess, meldungen: [], confirmTexte: [], confirmAntwort: true }
+  let nr = 0
+  const offen = new Map()
+  t.send = (method, params = {}) =>
+    new Promise((ok, fehler) => {
+      const id = ++nr
+      offen.set(id, { ok, fehler })
+      ws.send(JSON.stringify({ id, method, params }))
+    })
+  ws.onmessage = (ev) => {
+    const m = JSON.parse(ev.data)
+    if (m.id && offen.has(m.id)) {
+      const { ok, fehler } = offen.get(m.id)
+      offen.delete(m.id)
+      m.error ? fehler(new Error(JSON.stringify(m.error))) : ok(m.result)
+    } else if (m.method === 'Runtime.exceptionThrown') {
+      const d = m.params.exceptionDetails
+      t.meldungen.push('EXCEPTION ' + (d.exception?.description ?? d.text))
+    } else if (m.method === 'Runtime.consoleAPICalled' && ['error', 'warning', 'assert'].includes(m.params.type)) {
+      t.meldungen.push('CONSOLE ' + m.params.args.map((a) => a.value ?? a.description).join(' '))
+    } else if (m.method === 'Log.entryAdded' && ['error', 'warning'].includes(m.params.entry.level)) {
+      t.meldungen.push('LOG ' + m.params.entry.text)
+    } else if (m.method === 'Page.javascriptDialogOpening') {
+      t.confirmTexte.push(m.params.message)
+      t.send('Page.handleJavaScriptDialog', { accept: t.confirmAntwort })
+    }
+  }
+
+  t.js = async (ausdruck) => {
+    const r = await t.send('Runtime.evaluate', { expression: ausdruck, awaitPromise: true, returnByValue: true })
+    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text)
+    return r.result.value
+  }
+  t.bild = async (name) => {
+    const r = await t.send('Page.captureScreenshot', { format: 'png' })
+    writeFileSync(join(BILDER, `${name}.png`), Buffer.from(r.data, 'base64'))
+  }
+  t.klickBei = async (x, y) => {
+    for (const type of ['mousePressed', 'mouseReleased'])
+      await t.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 })
+    await warte(120)
+  }
+  t.taste = async (key, code, kc) => {
+    for (const type of ['keyDown', 'keyUp']) await t.send('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: kc })
+    await warte(120)
+  }
+  t.bildschirm = (width, height) =>
+    t.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true })
+  /** Lädt eine Adresse und wartet, bis die App steht; installiert die Test-Helfer. */
+  t.laden = async (hash = '') => {
+    await t.send('Page.navigate', { url: URL0 + hash })
+    await t.bereit()
+  }
+  t.bereit = async () => {
+    for (let i = 0; i < 50 && !(await t.js('!!document.querySelector("main")').catch(() => false)); i++) await warte(100)
+    await warte(150)
+    await t.js(HELFER)
+  }
+  t.schliessen = async (hart = false) => {
+    ws.close()
+    t.prozess.kill(hart ? 'SIGKILL' : 'SIGTERM')
+    await new Promise((r) => (t.prozess.exitCode !== null ? r() : t.prozess.once('exit', r)))
+  }
+
+  await t.send('Runtime.enable')
+  await t.send('Log.enable')
+  await t.send('Page.enable')
+  await t.bildschirm(390, 844) // iPhone 15 Pro
+  return t
+}
+
+/** Kleine Helfer, die im Browser laufen. Felder werden über ihre Beschriftung gefunden. */
+const HELFER = `window.__t = {
+  zelle(name, feld) { return [...document.querySelectorAll('button.zelle')].find(b => b.getAttribute('aria-label').startsWith(name + ', ' + feld + ':')) },
+  klickeZelle(name, feld) { const b = this.zelle(name, feld); if (!b) throw new Error('Zelle fehlt: ' + name + ' ' + feld); b.click() },
+  dialog() { return document.querySelector('dialog[open]') },
+  klickeWert(wert) {
+    const d = this.dialog(); if (!d) throw new Error('kein Dialog offen')
+    const b = wert === 0 ? d.querySelector('.streichen') : [...d.querySelectorAll('.wert')].find(x => x.childNodes[0].textContent.trim() === String(wert))
+    if (!b) throw new Error('Wert fehlt: ' + wert); b.click()
+  },
+  werte() { return [...document.querySelectorAll('dialog[open] .wert')].map(b => b.childNodes[0].textContent.trim()) },
+  zeile(titel) { const tr = [...document.querySelectorAll('tbody tr')].find(r => r.querySelector('th').textContent.trim().startsWith(titel)); return tr ? [...tr.querySelectorAll('td')].map(td => td.textContent.trim()) : null },
+  dran() { return document.querySelector('.dran-zeile strong')?.textContent ?? null },
+  endstand() { return [...document.querySelectorAll('.endstand li')].map(li => li.textContent.replace(/\\s+/g, ' ').trim()) },
+  text(sel) { return document.querySelector(sel)?.textContent.replace(/\\s+/g, ' ').trim() ?? null },
+  namen() { return [...document.querySelectorAll('thead th.name')].map(t => t.textContent) },
+  klicke(sel, text) { const b = [...document.querySelectorAll(sel)].find(x => !text || x.textContent.includes(text)); if (!b) throw new Error('fehlt: ' + sel + ' ' + (text ?? '')); b.click() },
+  tippeNamen(namen) { namen.forEach((n, i) => { const e = document.querySelector('#name-' + i); e.value = n; e.dispatchEvent(new Event('input', { bubbles: true })) }) },
+}; true`
+
+/** Ein Feld antippen und einen Wert wählen (0 = streichen). */
+async function trageEin(t, name, feld, wert) {
+  await t.js(`__t.klickeZelle(${JSON.stringify(name)}, ${JSON.stringify(FELD_INFO[feld].name)})`)
+  await warte(40)
+  await t.js(`__t.klickeWert(${wert})`)
+  await warte(60)
+}
+
+/** Die Beispielpartie im Wechsel: Rot, Blau, Rot, Blau … */
+const ZUEGE = SPIELER_1.flatMap((z, i) => [
+  ['Rot', z],
+  ['Blau', SPIELER_2[i]],
+])
+
+// ---------------------------------------------------------------------------
+// Abschnitte
+
+async function aufstellungUndBlock(t) {
+  await t.laden('#/k')
+  gleich(await t.js('__t.text(".aufstellung h2")'), 'Wer spielt mit?', 'Aufstellung erscheint')
+  gleich(await t.js('document.querySelectorAll(".aufstellung input").length'), 2, 'zwei Namensfelder vorbelegt')
+  await t.js('__t.tippeNamen(["Rot", "Blau"])')
+  await t.bild('01-aufstellung')
+  await t.js('__t.klicke(".los")')
+  await warte(100)
+  gleich(await t.js('__t.namen()'), ['Rot', 'Blau'], 'Block mit zwei Spalten')
+  gleich(await t.js('__t.dran()'), 'Rot', 'Rot ist zuerst am Zug')
+  gleich(await t.js('document.querySelector(".rueckgaengig").disabled'), true, 'Rückgängig anfangs gesperrt')
+  gleich(await t.js('document.documentElement.scrollWidth <= innerWidth'), true, 'kein seitliches Scrollen bei 2 Spielern (390 px)')
+  await t.bild('02-block-leer')
+}
+
+async function auswahlBedienen(t) {
+  const r = await t.js(
+    '(() => { const b = __t.zelle("Rot", "Einser"); b.scrollIntoView({block:"center"}); const q = b.getBoundingClientRect(); return {x: q.x + q.width/2, y: q.y + q.height/2} })()',
+  )
+  await t.klickBei(r.x, r.y)
+  gleich(await t.js('!!__t.dialog()'), true, 'Antippen (echter Klick) öffnet die Auswahl')
+  gleich(await t.js('__t.werte()'), ['1', '2', '3', '4', '5'], 'Einser: nur 1–5 angeboten')
+  await t.taste('Escape', 'Escape', 27)
+  gleich(await t.js('!!__t.dialog()'), false, 'Escape schließt die Auswahl')
+  await t.js('__t.klickeZelle("Rot", "Einser")')
+  await warte(50)
+  await t.klickBei(195, 60) // oben = abgedunkelter Hintergrund
+  gleich(await t.js('!!__t.dialog()'), false, 'Tippen auf den Hintergrund schließt die Auswahl')
+  gleich(await t.js('__t.zeile("Einser")'), ['', ''], '… ohne etwas einzutragen')
+}
+
+/** Spielt die Beispielpartie ab Zug `ab` bis vor Zug `bis` über die Oberfläche. */
+async function beispielpartie(t, ab = 0, bis = ZUEGE.length) {
+  const erwarteteWerte = {
+    dreier: ['3', '6', '9', '12', '15'],
+    dreierpasch: Array.from({ length: 26 }, (_, i) => String(i + 5)),
+    fullHouse: ['25'],
+    grosseStrasse: ['40'],
+  }
+  let zugFehler = 0
+  for (const [name, [feld, wert]] of ZUEGE.slice(ab, bis)) {
+    if ((await t.js('__t.dran()')) !== name) zugFehler++
+    await t.js(`__t.klickeZelle(${JSON.stringify(name)}, ${JSON.stringify(FELD_INFO[feld].name)})`)
+    await warte(40)
+    if (name === 'Rot' && erwarteteWerte[feld]) {
+      gleich(await t.js('__t.werte()'), erwarteteWerte[feld], `${FELD_INFO[feld].name}: angebotene Werte`)
+      if (feld === 'dreier' || feld === 'dreierpasch') await t.bild(`03-auswahl-${feld}`)
+    }
+    await t.js(`__t.klickeWert(${wert})`)
+    await warte(60)
+    if (await t.js('!!__t.dialog()')) zugFehler++
+    if (feld === 'sechser' && name === 'Blau') {
+      gleich(await t.js('__t.zeile("Summe oben")'), ['63', '60'], 'Summe oben nach dem oberen Teil')
+      gleich(await t.js('__t.zeile("Bonus")'), ['35', '0'], 'Bonus: Rot 35, Blau 0 (verpasst)')
+      await t.js('scrollTo(0, 520)')
+      await warte(50)
+      gleich(
+        Math.round(await t.js('document.querySelector("thead th.ecke").getBoundingClientRect().top')),
+        56,
+        'Spaltenköpfe bleiben beim Scrollen unter der Kopfzeile (56 px)',
+      )
+      await t.bild('04-block-gescrollt')
+    }
+  }
+  gleich(zugFehler, 0, `Züge ${ab + 1}–${bis}: „Am Zug" stimmte jedes Mal, jede Auswahl schloss sich`)
+}
+
+async function endstandPruefen(t) {
+  gleich(await t.js('__t.zeile("Summe unten")'), [String(ERWARTET_1[2]), String(ERWARTET_2[2])], 'Summe unten 190 / 129')
+  gleich(await t.js('__t.zeile("Gesamt")'), [String(ERWARTET_1[3]), String(ERWARTET_2[3])], 'Gesamt 288 / 189 (= Handrechnung)')
+  gleich(await t.js('__t.endstand()'), ['1. Rot 288', '2. Blau 189'], 'Endstand mit Plätzen')
+  gleich(await t.js('__t.dran()'), null, 'niemand mehr am Zug')
+  gleich(await t.js('__t.zeile("Viererpasch")'), ['–', '26'], 'gestrichen wird als – angezeigt')
+  await warte(600)
+  await t.bild('05-endstand')
+}
+
+async function rueckgaengigUndKorrektur(t) {
+  gleich(await t.js('__t.text(".rueckgaengig small")'), 'Blau · Chance', 'Rückgängig nennt, was es zurücknimmt')
+  await t.js('__t.klicke(".rueckgaengig")')
+  await warte(60)
+  gleich(await t.js('__t.endstand()'), [], 'nach Rückgängig: Endstand weg')
+  gleich(await t.js('__t.zeile("Chance")'), ['23', ''], '… Blaus Chance wieder leer')
+  gleich(await t.js('__t.dran()'), 'Blau', '… und Blau wieder am Zug')
+  await trageEin(t, 'Blau', 'chance', 21)
+  gleich(await t.js('__t.zeile("Gesamt")'), ['288', '189'], 'wieder eingetragen: 288 / 189')
+
+  await t.js('__t.klickeZelle("Rot", "Chance")')
+  await warte(40)
+  gleich(await t.js('__t.text("dialog[open] .wert.aktuell")'), '23', 'belegtes Feld: aktueller Wert markiert')
+  gleich(await t.js('!!document.querySelector("dialog[open] .leise")'), true, '… mit „Feld leeren"')
+  await t.js('__t.klickeWert(24)')
+  await warte(60)
+  gleich(await t.js('__t.zeile("Gesamt")'), ['289', '189'], 'Korrektur 23 → 24 ändert Gesamt auf 289')
+  await t.js('__t.klicke(".rueckgaengig")')
+  await warte(60)
+  gleich(await t.js('__t.zeile("Gesamt")'), ['288', '189'], 'Rückgängig nimmt die Korrektur zurück')
+}
+
+async function abstecherInsStartmenue(t) {
+  await t.js('location.hash = "#/"')
+  await warte(150)
+  gleich(await t.js('!!document.querySelector(".kachel")'), true, 'Wechsel ins Startmenü')
+  await t.js('location.hash = "#/k"')
+  await warte(150)
+  gleich(await t.js('__t.zeile("Gesamt")'), ['288', '189'], 'zurück im Spiel: Partie unverändert')
+}
+
+async function nochmalUndBeenden(t) {
+  await t.js('__t.klicke(".endstand button", "Nochmal")')
+  await warte(80)
+  gleich(await t.js('__t.zeile("Gesamt")'), ['0', '0'], '„Nochmal spielen": leerer Block')
+  gleich(await t.js('__t.namen()'), ['Rot', 'Blau'], '… mit denselben Spielern')
+  await trageEin(t, 'Rot', 'chance', 20)
+  t.confirmAntwort = false
+  await t.js('__t.klicke(".beenden")')
+  await warte(80)
+  gleich(await t.js('__t.zeile("Chance")'), ['20', ''], '„Beenden" abgebrochen: Partie bleibt')
+  t.confirmAntwort = true
+  const vorher = t.confirmTexte.length
+  await t.js('__t.klicke(".beenden")')
+  await warte(80)
+  gleich(t.confirmTexte.length - vorher, 1, 'Beenden fragt vorher nach')
+  gleich(
+    await t.js('[...document.querySelectorAll(".aufstellung input")].map(i => i.value)'),
+    ['Rot', 'Blau'],
+    'nach Beenden: Aufstellung mit den letzten Namen',
+  )
+}
+
+async function vieleUndWenigeSpieler(t) {
+  await t.js('[...document.querySelectorAll(".entfernen")][1].click()')
+  await warte(50)
+  await t.js('__t.klicke(".los")')
+  await warte(80)
+  gleich(await t.js('__t.dran()'), null, 'ein Spieler: keine „Am Zug"-Zeile')
+  gleich(await t.js('__t.namen().length'), 1, 'ein Spieler: eine Spalte')
+  await t.js('__t.klicke(".beenden")')
+  await warte(80)
+  for (let i = 0; i < 7; i++) {
+    await t.js('document.querySelector(".hinzufuegen")?.click()')
+    await warte(30)
+  }
+  gleich(await t.js('document.querySelectorAll(".aufstellung input").length'), 8, 'höchstens 8 Spieler')
+  gleich(await t.js('!!document.querySelector(".hinzufuegen")'), false, '… dann verschwindet „+ Spieler"')
+  await t.js('__t.klicke(".los")')
+  await warte(80)
+  gleich(
+    await t.js('__t.namen()'),
+    ['Rot', 'Spieler 2', 'Spieler 3', 'Spieler 4', 'Spieler 5', 'Spieler 6', 'Spieler 7', 'Spieler 8'],
+    'leere Namen → „Spieler n"',
+  )
+  gleich(
+    await t.js('(() => { const b = document.querySelector(".block"); return b.scrollWidth > b.clientWidth })()'),
+    true,
+    '8 Spieler: Block lässt sich seitlich wischen',
+  )
+  gleich(await t.js('document.documentElement.scrollWidth <= innerWidth'), true, '… die Seite selbst bleibt fest')
+  await t.bild('06-acht-spieler')
+
+  // 6 Spieler auf einem schmalen Android (360 px)
+  await t.bildschirm(360, 780)
+  await t.js('__t.klicke(".beenden")')
+  await warte(80)
+  for (let i = 0; i < 2; i++) {
+    await t.js('[...document.querySelectorAll(".entfernen")].at(-1).click()')
+    await warte(30)
+  }
+  await t.js('__t.tippeNamen(["Rot", "Maximiliane"])')
+  await t.js('__t.klicke(".los")')
+  await warte(80)
+  gleich(await t.js('__t.namen().length'), 6, 'sechs Spieler')
+  gleich(await t.js('document.documentElement.scrollWidth <= innerWidth'), true, '6 Spieler auf 360 px: nichts ragt seitlich heraus')
+  gleich(
+    await t.js('(() => { const b = document.querySelector(".block"); return b.scrollWidth <= b.clientWidth })()'),
+    true,
+    '… und der Block muss nicht gewischt werden',
+  )
+  await t.bild('07-sechs-spieler-360')
+  await t.bildschirm(390, 844)
+}
+
+// ---------------------------------------------------------------------------
+// Ablauf
+
+rmSync(ARBEIT, { recursive: true, force: true })
+mkdirSync(BILDER, { recursive: true })
+bauen()
+const vorschau = starteVorschau()
+const meldungen = []
+let t
+try {
+  await bisErreichbar(URL0).catch((f) => {
+    throw new Error(`${f.message}\n${vorschau.fehlertext.trim()}`)
+  })
+  t = await starteChrome()
+
+  await aufstellungUndBlock(t)
+  await auswahlBedienen(t)
+  await beispielpartie(t)
+  await endstandPruefen(t)
+  await rueckgaengigUndKorrektur(t)
+  await abstecherInsStartmenue(t)
+  await nochmalUndBeenden(t)
+  await vieleUndWenigeSpieler(t)
+
+  meldungen.push(...t.meldungen)
+} catch (fehler) {
+  pruefe(false, 'Test abgebrochen: ' + fehler.message)
+} finally {
+  if (t) await t.schliessen().catch(() => {})
+  vorschau.kill()
+}
+
+console.log('\n== Meldungen der Seite (Fehler, Warnungen, CSP):', meldungen.length ? '' : 'keine')
+for (const m of meldungen) console.log('  ' + m)
+const fehl = ergebnisse.filter((e) => !e.ok).length + meldungen.length
+console.log(`\n== ${ergebnisse.length - ergebnisse.filter((e) => !e.ok).length}/${ergebnisse.length} Prüfungen bestanden`)
+console.log(`   Screenshots: ${BILDER}`)
+process.exit(fehl ? 1 : 0)

@@ -41,6 +41,7 @@ Einstieg: `PWA — Hub.md` (Stand, DoD, Arbeitspakete AP0–AP10, Entscheidungen
 | `npm run build` | Produktions-Build nach `dist/` (inkl. Service Worker) |
 | `npm run verify` | check + test + build — **muss vor jedem Commit grün sein** |
 | `npm run icons` | App-Icons aus `public/favicon.svg` neu erzeugen |
+| `npm run klicktest` | bedient den Produktions-Build in headless Chrome (iPhone-Maße): Beispielpartie, Rückgängig, viele Spieler … **vor Commits mit Oberflächen-Änderungen**. Braucht Chrome (`CHROME_PFAD`), keine Pakete. Screenshots in `.klicktest/bilder/` |
 
 ## Aufbau
 ```
