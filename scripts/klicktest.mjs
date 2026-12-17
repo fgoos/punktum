@@ -578,6 +578,74 @@ async function qwixx(t) {
 }
 
 // ---------------------------------------------------------------------------
+// Anleitungen (AP13)
+
+const anleitungOffen = (t) => t.js('!!document.querySelector("dialog.anleitung[open]")')
+const imBild = (t, sel) =>
+  t.js(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight })()`)
+
+async function anleitungen(t) {
+  await t.laden('#/k')
+  await t.js('__t.klicke(".frage")')
+  await warte(150)
+  gleich(await t.js('__t.text("#anleitung-titel")'), 'Anleitung: Kniffel', 'Kniffel: „?" öffnet die Anleitung (1 Tipp)')
+  gleich(await t.js('document.querySelectorAll("dialog.anleitung [id^=regel-]").length'), 13, '… mit allen 13 Kästchen aus den Regeln')
+  gleich(
+    await t.js('(() => { const f = document.querySelector("dialog.anleitung .flaeche"); return f.scrollWidth <= f.clientWidth })()'),
+    true,
+    '… ohne seitliches Scrollen',
+  )
+  await t.bild('17-anleitung-kniffel')
+  await t.js('__t.klicke("dialog.anleitung .fertig")')
+  await warte(100)
+  gleich(await anleitungOffen(t), false, '„Fertig" schließt die Anleitung')
+
+  // 2 Tipps: Kästchen antippen, „Mehr zur Regel"
+  await t.js('__t.klickeZelle("Rot", "Full House")')
+  await warte(60)
+  await t.js('__t.klicke("dialog[open] .mehr")')
+  await warte(250)
+  gleich(
+    await t.js('[!!document.querySelector("dialog.anleitung[open]"), !!document.querySelector("dialog.wert, dialog[open]:not(.anleitung)")]'),
+    [true, false],
+    '„Mehr zur Regel": Auswahl zu, Anleitung offen (2 Tipps)',
+  )
+  gleich(await imBild(t, '#regel-fullHouse'), true, '… und Full House ist im Bild')
+  gleich(await imBild(t, 'dialog.anleitung .fertig'), true, '… und „Fertig" bleibt sichtbar')
+  gleich(await t.js('document.querySelector("#regel-fullHouse").classList.contains("angesprungen")'), true, '… und hervorgehoben')
+  await t.bild('18-anleitung-sprung')
+  await t.taste('Escape', 'Escape', 27)
+  gleich(await anleitungOffen(t), false, 'Escape schließt die Anleitung')
+
+  await t.laden('#/kx')
+  await t.js('__t.klicke(".frage")')
+  await warte(150)
+  gleich(
+    await t.js('[__t.text("#anleitung-titel"), document.querySelectorAll("dialog.anleitung [id^=regel-]").length, /Zusatzwurf-Chips/.test(document.querySelector("dialog.anleitung").textContent)]'),
+    ['Anleitung: Kniffel Extreme', 22, true],
+    'Kniffel Extreme: Anleitung mit 22 Kästchen und den Chips',
+  )
+  await t.js('__t.klicke("dialog.anleitung .fertig")')
+
+  await t.laden('#/q')
+  await t.js('__t.klicke(".frage")')
+  await warte(150)
+  gleich(
+    await t.js('[__t.text("#anleitung-titel"), document.querySelectorAll("dialog.anleitung tbody tr").length, [...document.querySelector("dialog.anleitung tbody tr:last-child").cells].map(c => c.textContent)]'),
+    ['Anleitung: Qwixx', 12, ['12', '78']],
+    'Qwixx: Anleitung mit Punktetabelle 1 bis 12 Kreuze',
+  )
+  await t.bild('19-anleitung-qwixx')
+
+  // Wer das Spiel mit offener Anleitung verlässt, findet sie beim Zurückkommen nicht mehr offen vor.
+  await t.js('location.hash = "#/"')
+  await warte(150)
+  await t.js('location.hash = "#/q"')
+  await warte(150)
+  gleich(await anleitungOffen(t), false, 'Spiel verlassen schließt die Anleitung')
+}
+
+// ---------------------------------------------------------------------------
 // AP6: Partie speichern
 
 /** Was auf dem Block steht – zum Vergleich vor und nach Neustarts. */
@@ -720,6 +788,7 @@ try {
   await vieleUndWenigeSpieler(t)
   await kniffelExtreme(t)
   await qwixx(t)
+  await anleitungen(t)
   await kaputteDaten(t)
   await offline(t, vorschau)
 } catch (fehler) {

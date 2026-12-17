@@ -1,18 +1,34 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte'
+  import type { Component, Snippet } from 'svelte'
+  import { anleitung } from './anleitung.svelte'
+  import AnleitungDialog from './AnleitungDialog.svelte'
   import { zurueckZumStart } from './navigation'
 
-  let { titel, children }: { titel: string; children: Snippet } = $props()
+  let {
+    titel,
+    anleitung: inhalt,
+    children,
+  }: { titel: string; anleitung?: Component; children: Snippet } = $props()
+
+  // Wer das Spiel verlässt, findet beim nächsten Spiel keine offene Anleitung vor.
+  $effect(() => () => anleitung.schliesse())
 </script>
 
 <header class="spielkopf">
   <button class="zurueck" onclick={zurueckZumStart}>‹ Spiele</button>
   <h1>{titel}</h1>
+  {#if inhalt}
+    <button class="frage" aria-label="Anleitung {titel}" onclick={() => anleitung.zeige()}>?</button>
+  {/if}
 </header>
 
 <main class="seite">
   {@render children()}
 </main>
+
+{#if inhalt && anleitung.offen}
+  <AnleitungDialog {titel} {inhalt} />
+{/if}
 
 <style>
   .spielkopf {
@@ -41,5 +57,18 @@
     font: inherit;
     font-weight: 600;
     color: var(--tisch);
+  }
+  .frage {
+    justify-self: end;
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 2px solid var(--tisch);
+    border-radius: 50%;
+    background: none;
+    color: var(--tisch);
+    font: inherit;
+    font-size: 1.15rem;
+    font-weight: 800;
+    line-height: 1;
   }
 </style>

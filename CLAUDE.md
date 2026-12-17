@@ -70,7 +70,8 @@ src/
   lib/route.ts           Hash-Adressen (#/k), rein + getestet
   lib/router.svelte.ts   aktuelle Adresse als $state
   lib/navigation.ts      „Zurück zum Startmenü" ohne doppelte Verlaufseinträge
-  lib/SpielRahmen.svelte Kopfzeile mit Zurück-Knopf um jedes Spiel
+  lib/SpielRahmen.svelte Kopfzeile mit Zurück-Knopf und „?" (Anleitung) um jedes Spiel
+  lib/AnleitungDialog.svelte  Anleitung als Vollbild-Fenster; anleitung.svelte.ts: offen + Sprungziel
   lib/UpdateHinweis.svelte  „Neue Version – neu laden" (registerType: prompt)
   lib/version.ts         sichtbare Version: package.json + Commit
 ```
@@ -93,10 +94,15 @@ src/
    **Gespeicherte Formate nur mit neuer `FORMAT_VERSION` ändern**, sonst verlieren
    installierte Apps ihre laufende Partie. **Feld-IDs nie umbenennen**, nur die
    angezeigten Namen (Beispiel: Kniffel-Feld `fuenferpasch` heißt „Kniffel").
-4. Eintrag in `SPIELE` in `src/games/index.ts` (id, Name, Untertitel, Akzent,
-   Komponente, `zustand` für Laden + Kachel-Status) und den ID-Test in
+4. Anleitung `src/games/<id>/Anleitung.svelte` **in eigenen Worten** (nie aus der
+   Verlagsanleitung abschreiben): Worum geht es, Ablauf, Sonderregeln, „So hilft dir
+   die App". Listen von Kästchen/Punkten aus den Regel-Dateien erzeugen (z. B.
+   `wurfblock/Kaestchenliste.svelte`), damit Text und Wertung nie auseinanderlaufen.
+   Sie öffnet sich über „?" im Spielkopf (`lib/AnleitungDialog.svelte`).
+5. Eintrag in `SPIELE` in `src/games/index.ts` (id, Name, Untertitel, Akzent,
+   Komponente, `anleitung`, `zustand` für Laden + Kachel-Status) und den ID-Test in
    `src/games/index.test.ts` anpassen.
-5. `npm run verify` muss grün sein.
+6. `npm run verify` und `npm run klicktest` müssen grün sein.
 
 Speichern und Rangliste liegen in `src/lib/`, der Kniffel-Block in
 `src/games/wurfblock/` (genutzt von k und kx). Weitere gemeinsame Teile erst

@@ -24,6 +24,7 @@ describe('Spieleliste', () => {
       expect(spiel.name.trim()).not.toBe('')
       expect(spiel.untertitel.trim()).not.toBe('')
       expect(spiel.komponente).toBeTypeOf('function')
+      expect(spiel.anleitung, `${spiel.id}: Anleitung fehlt`).toBeTypeOf('function')
     }
   })
 

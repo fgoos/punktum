@@ -12,7 +12,7 @@
 </script>
 
 {#if spiel}
-  <SpielRahmen titel={spiel.name}>
+  <SpielRahmen titel={spiel.name} anleitung={spiel.anleitung}>
     <spiel.komponente />
   </SpielRahmen>
 {:else}

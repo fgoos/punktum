@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { anleitung, regelAnker } from '../../lib/anleitung.svelte'
   import type { Regelwerk } from './regelwerk'
 
   let {
@@ -37,6 +38,12 @@
     dialog.close()
   }
 
+  /** Auswahl schließen und die Anleitung genau bei diesem Kästchen öffnen. */
+  function mehrZurRegel() {
+    dialog.close()
+    anleitung.zeige(regelAnker(feld))
+  }
+
   function beiKlick(e: MouseEvent) {
     // Tippen auf den abgedunkelten Hintergrund schließt (Escape geht ohnehin).
     if (e.target === dialog) dialog.close()
@@ -50,7 +57,10 @@
       <h2 id="auswahl-titel">{info.name}</h2>
       <span class="wer">{spielerName}</span>
     </header>
-    <p class="hinweis">{info.hinweis}</p>
+    <p class="hinweis">
+      {info.hinweis}
+      <button class="mehr" onclick={mehrZurRegel}>Mehr zur Regel</button>
+    </p>
 
     <div class="werte" class:viele={werte.length > 6} class:einer={werte.length === 1}>
       {#each werte as wert (wert)}
@@ -120,6 +130,16 @@
   .hinweis {
     margin: -0.25rem 0 0;
     color: var(--tinte-leise);
+  }
+  .mehr {
+    margin-left: 0.25rem;
+    padding: 0.35rem 0.1rem;
+    border: 0;
+    background: none;
+    color: var(--tisch);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
   }
   .werte {
     display: grid;
