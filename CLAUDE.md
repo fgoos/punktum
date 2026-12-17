@@ -88,10 +88,14 @@ Speichern und Rangliste liegen schon in `src/lib/`, weil beide Spiele sie brauch
 Weitere gemeinsame Teile erst herausziehen, wenn ein zweites Spiel sie braucht.
 
 ## Basis-Pfad & Deploy
-`base` kommt aus der Umgebungsvariable `BASE_PATH` (Standard `/`). Für GitHub Pages
-setzt der Workflow `BASE_PATH=/<repo>/` (AP2). Manifest-`start_url`/`scope` und der
-Service-Worker-Scope folgen automatisch. Die Versionsanzeige nimmt in GitHub
-Actions den Commit aus `GITHUB_SHA`.
+Live: **https://fgoos.github.io/punktum/**. Jeder Push auf `main` läuft durch
+`.github/workflows/veroeffentlichen.yml`: `npm run verify`, dann GitHub Pages.
+
+`base` kommt aus der Umgebungsvariable `BASE_PATH` (Standard `/`); der Workflow
+setzt sie aus der Pages-Konfiguration (`/punktum/`). Manifest-`start_url`/`scope`
+und der Service-Worker-Scope folgen automatisch. Die Versionsanzeige nimmt in
+GitHub Actions den Commit aus `GITHUB_SHA`. Die Actions sind auf Commit-SHAs
+gepinnt: beim Aktualisieren SHA und Versionskommentar gemeinsam ändern.
 
 Die Content-Security-Policy steht als `<meta>` im gebauten `index.html` (Pages
 erlaubt keine eigenen Header) und lässt nur eigene Skripte zu. Keine fremden

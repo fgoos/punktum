@@ -8,7 +8,8 @@ auf iPhone und Android, auch offline, ohne App Store.
 Rückgängig, Speichern), Spiel Q folgt.
 
 ## Installation auf dem Handy
-Folgt, sobald die App online ist.
+Die App liegt unter **https://fgoos.github.io/punktum/**. Eine Anleitung zum
+Installieren auf iPhone und Android folgt.
 
 ## Entwickeln
 Voraussetzung: Node 24.
