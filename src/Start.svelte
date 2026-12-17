@@ -16,6 +16,9 @@
       <a class="kachel" href={spielLink(spiel.id)} style:--akzent={spiel.akzent}>
         <span class="name">{spiel.name}</span>
         <span class="untertitel">{spiel.untertitel}</span>
+        {#if spiel.zustand?.status}
+          <span class="status">{spiel.zustand.status}</span>
+        {/if}
       </a>
     {/each}
   </nav>
@@ -74,6 +77,17 @@
   }
   .untertitel {
     color: var(--tinte-leise);
+  }
+  /* Läuft eine Partie, steht das auf der Kachel; Antippen setzt sie fort. */
+  .status {
+    margin-top: 0.35rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--tisch);
+  }
+  .status::before {
+    content: '● ';
+    color: #3f9a5a;
   }
   footer {
     margin-top: auto;

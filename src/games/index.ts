@@ -2,6 +2,7 @@
 // (Anleitung: CLAUDE.md, „So kommt ein neues Spiel dazu").
 import type { Component } from 'svelte'
 import SpielK from './k/SpielK.svelte'
+import { spielK } from './k/zustand.svelte'
 import SpielQ from './q/SpielQ.svelte'
 
 export type SpielEintrag = {
@@ -13,6 +14,14 @@ export type SpielEintrag = {
   /** CSS-Farbe oder -Verlauf für den Streifen auf der Kachel. */
   akzent: string
   komponente: Component
+  /** Gespeicherte Partie: wird beim App-Start geladen; `status` erscheint auf der Kachel. */
+  zustand?: SpielZustand
+}
+
+export type SpielZustand = {
+  laden(): Promise<void>
+  /** z. B. „Runde 7 von 13 · Blau ist dran"; `null`, wenn keine Partie läuft. */
+  readonly status: string | null
 }
 
 export const SPIELE: readonly SpielEintrag[] = [
@@ -22,6 +31,7 @@ export const SPIELE: readonly SpielEintrag[] = [
     untertitel: 'Fünf Würfel, dreizehn Felder',
     akzent: '#c8553d',
     komponente: SpielK,
+    zustand: spielK,
   },
   {
     id: 'q',

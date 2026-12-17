@@ -6,6 +6,7 @@ import {
   bereinigeName,
   endstand,
   istPartieFertig,
+  kurzstatus,
   MAX_SPIELER,
   neuePartie,
   rueckgaengig,
@@ -86,6 +87,24 @@ describe('Wer ist am Zug?', () => {
     for (const [feld, wert] of SPIELER_1) p = setzeWert(p, 0, feld, wert)
     expect(istPartieFertig(p)).toBe(true)
     expect(amZug(p)).toBeNull()
+  })
+})
+
+describe('Kurzstatus für das Startmenü', () => {
+  it('nennt Runde und wer dran ist', () => {
+    let p = neuePartie(['Rot', 'Blau'])
+    expect(kurzstatus(p)).toBe('Runde 1 von 13 · Rot ist dran')
+    p = setzeWert(p, 0, 'chance', 20)
+    expect(kurzstatus(p)).toBe('Runde 1 von 13 · Blau ist dran')
+    p = setzeWert(p, 1, 'chance', 20)
+    expect(kurzstatus(p)).toBe('Runde 2 von 13 · Rot ist dran')
+  })
+
+  it('allein ohne „ist dran"; am Ende der Hinweis auf den Endstand', () => {
+    let p = neuePartie(['Rot'])
+    expect(kurzstatus(p)).toBe('Runde 1 von 13')
+    for (const [feld, wert] of SPIELER_1) p = setzeWert(p, 0, feld, wert)
+    expect(kurzstatus(p)).toBe('Partie beendet · Endstand ansehen')
   })
 })
 

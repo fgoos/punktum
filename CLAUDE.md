@@ -52,9 +52,12 @@ src/
   games/index.ts         Spieleliste (Registry)
   games/<id>/            ein Ordner pro Spiel, Muster wie games/k/:
     regeln.ts, partie.ts   Wertung und Spielablauf, rein + getestet
-    zustand.svelte.ts      laufende Partie als $state.raw (unveränderliche Stände)
+    speicherformat.ts      Formatversion + Prüfung gespeicherter Daten, rein + getestet
+    zustand.svelte.ts      laufende Partie; speichert jede Änderung sofort
     *.svelte               nur Anzeige und Aufrufe
   lib/rangliste.ts       Plätze nach Punkten, Gleichstand teilt den Platz
+  lib/speicher.ts        IndexedDB (DB-Name mit App-Präfix), Schlüssel = Spiel-ID
+  lib/gespeichert.svelte.ts  Wert, der bei jeder Änderung gespeichert wird
   lib/route.ts           Hash-Adressen (#/k), rein + getestet
   lib/router.svelte.ts   aktuelle Adresse als $state
   lib/navigation.ts      „Zurück zum Startmenü" ohne doppelte Verlaufseinträge
@@ -72,8 +75,13 @@ src/
    Zurück-Knopf und Titel setzt `App.svelte` automatisch drumherum. Die laufende
    Partie liegt im Modul (`zustand.svelte.ts`), nicht in der Komponente, damit sie
    einen Abstecher ins Startmenü übersteht.
+   Speichern: `new Gespeichert(<id>, leer, ausSpeicher, zuSpeicher)` wie in
+   `games/k/zustand.svelte.ts`, Formatprüfung wie `games/k/speicherformat.ts`.
+   **Gespeicherte Formate nur mit neuer `FORMAT_VERSION` ändern**, sonst verlieren
+   installierte Apps ihre laufende Partie.
 4. Eintrag in `SPIELE` in `src/games/index.ts` (id, Name, Untertitel, Akzent,
-   Komponente) und den ID-Test in `src/games/index.test.ts` anpassen.
+   Komponente, `zustand` für Laden + Kachel-Status) und den ID-Test in
+   `src/games/index.test.ts` anpassen.
 5. `npm run verify` muss grün sein.
 
 Gemeinsame Teile (z. B. Speichern) erst herausziehen, wenn ein zweites Spiel sie

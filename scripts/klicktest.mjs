@@ -9,6 +9,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ERWARTET_1, ERWARTET_2, SPIELER_1, SPIELER_2 } from '../src/games/k/beispielpartie.ts'
+import { APP } from '../src/app-info.ts'
 import { FELD_INFO } from '../src/games/k/regeln.ts'
 
 const REPO = join(import.meta.dirname, '..')
@@ -34,6 +35,10 @@ if (!CHROME) {
 }
 
 const warte = (ms) => new Promise((r) => setTimeout(r, ms))
+/** Name der IndexedDB, wie in src/lib/speicher.ts */
+const DATENBANK = `${APP.speicherPraefix}daten`
+/** Meldungen der Seite über alle Chrome-Starts hinweg */
+const MELDUNGEN = []
 
 // ---------------------------------------------------------------------------
 // Prüfungen sammeln
@@ -103,7 +108,7 @@ async function starteChrome() {
   const ws = new WebSocket(ziel.webSocketDebuggerUrl)
   await new Promise((ok, fehler) => ((ws.onopen = ok), (ws.onerror = fehler)))
 
-  const t = { prozess, meldungen: [], confirmTexte: [], confirmAntwort: true }
+  const t = { prozess, meldungen: MELDUNGEN, confirmTexte: [], confirmAntwort: true }
   let nr = 0
   const offen = new Map()
   t.send = (method, params = {}) =>
@@ -394,13 +399,122 @@ async function vieleUndWenigeSpieler(t) {
 }
 
 // ---------------------------------------------------------------------------
+// AP6: Partie speichern
+
+/** Was auf dem Block steht – zum Vergleich vor und nach Neustarts. */
+const blockBild = (t) =>
+  t.js(`({ einser: __t.zeile('Einser'), sechser: __t.zeile('Sechser'), bonus: __t.zeile('Bonus'),
+    dreierpasch: __t.zeile('Dreierpasch'), gesamt: __t.zeile('Gesamt'), dran: __t.dran(),
+    rueck: __t.text('.rueckgaengig small'), namen: __t.namen() })`)
+
+async function neuLadenMittenImSpiel(t) {
+  const vorher = await blockBild(t)
+  await t.send('Page.reload')
+  await t.bereit()
+  gleich(await blockBild(t), vorher, 'Neu laden mitten im Spiel: Block, „Am Zug" und Rückgängig unverändert')
+  await t.js('__t.klicke(".rueckgaengig")')
+  await warte(60)
+  await t.send('Page.reload')
+  await t.bereit()
+  gleich(await t.js('__t.zeile("Sechser")'), ['18', ''], '… auch Rückgängig wird gespeichert')
+  await trageEin(t, 'Blau', 'sechser', 18)
+  await t.send('Page.reload')
+  await t.bereit()
+  gleich(await blockBild(t), vorher, '… und das erneute Eintragen ebenso')
+}
+
+async function kaltstartUeberKachel(t) {
+  const vorher = await blockBild(t)
+  await t.laden('') // wie ein frischer App-Start: Startmenü, ohne Adresse eines Spiels
+  gleich(await t.js('__t.text(".kachel .status")'), 'Runde 7 von 13 · Rot ist dran', 'Startmenü: Kachel zeigt die laufende Partie')
+  await t.bild('08-start-mit-partie')
+  await t.js('__t.klicke(".kachel", "Spiel K")')
+  await warte(150)
+  gleich(await blockBild(t), vorher, 'Antippen der Kachel setzt die Partie genau dort fort')
+}
+
+/** Chrome hart beenden (kill -9) und neu starten; gibt die neue Verbindung zurück. */
+async function hartNeustarten(t) {
+  await t.schliessen(true)
+  const neu = await starteChrome()
+  await neu.laden('#/k')
+  return neu
+}
+
+async function hartBeenden(t) {
+  // Grenzfall: Kill unmittelbar nach dem Antippen des Werts, ohne jede Pause.
+  // Nur zur Information: So schnell beendet niemand eine App von Hand.
+  const [name1, [feld1, wert1]] = ZUEGE[12]
+  await t.js(`__t.klickeZelle(${JSON.stringify(name1)}, ${JSON.stringify(FELD_INFO[feld1].name)})`)
+  await warte(40)
+  gleich(await t.js('__t.werte()'), Array.from({ length: 26 }, (_, i) => String(i + 5)), 'Dreierpasch: angebotene Werte 5–30')
+  await t.bild('03-auswahl-dreierpasch')
+  await t.js(`__t.klickeWert(${wert1})`)
+  t = await hartNeustarten(t)
+  const da = (await t.js(`__t.zeile(${JSON.stringify(FELD_INFO[feld1].name)})`))[0] === String(wert1)
+  console.log(`INFO Kill ohne Pause direkt nach dem Antippen: Eintrag ${da ? 'erhalten' : 'verloren'}`)
+  if (!da) await trageEin(t, name1, feld1, wert1)
+
+  // Realistisch: Wischen zum Beenden dauert deutlich länger als 0,3 s.
+  const [name2, [feld2, wert2]] = ZUEGE[13]
+  await trageEin(t, name2, feld2, wert2)
+  await warte(300)
+  const vorher = await blockBild(t)
+  t = await hartNeustarten(t)
+  gleich(await blockBild(t), vorher, 'Chrome hart beendet (kill -9) 0,3 s nach dem Eintragen: Stand genau gleich')
+  return t
+}
+
+async function kaputteDaten(t) {
+  // Unbrauchbaren Stand direkt in die Datenbank schreiben (Full House mit 20 Punkten)
+  await t.js(`new Promise((ok, fehler) => {
+    const r = indexedDB.open(${JSON.stringify(DATENBANK)})
+    r.onerror = () => fehler(r.error)
+    r.onsuccess = () => {
+      const tx = r.result.transaction('eintraege', 'readwrite')
+      tx.objectStore('eintraege').put({ version: 1, stand: { partie: { spieler: ['Rot'], bloecke: [{ fullHouse: 20 }] }, verlauf: [] }, letzteNamen: ['Rot'] }, 'k')
+      tx.oncomplete = () => { r.result.close(); ok(true) }
+      tx.onerror = () => fehler(tx.error)
+    }
+  })`)
+  await t.send('Page.reload')
+  await t.bereit()
+  gleich(await t.js('__t.text(".aufstellung h2")'), 'Wer spielt mit?', 'Beschädigter Speicher: App startet sauber mit der Aufstellung')
+  await t.laden('')
+  gleich(await t.js('__t.text(".kachel .status")'), null, '… und die Kachel meldet keine Partie')
+}
+
+async function offline(t, vorschau) {
+  await t.laden('#/k')
+  await t.js('__t.tippeNamen(["Rot", "Blau"])')
+  await t.js('__t.klicke(".los")')
+  await warte(80)
+  await trageEin(t, 'Rot', 'chance', 20)
+  await t.send('Page.reload') // spätestens jetzt steuert der Service Worker die Seite
+  await t.bereit()
+  gleich(await t.js('!!navigator.serviceWorker.controller'), true, 'Service Worker steuert die Seite')
+  vorschau.kill()
+  await new Promise((r) => (vorschau.exitCode !== null ? r() : vorschau.once('exit', r)))
+  gleich(await fetch(URL0).then(() => 'erreichbar', () => 'weg'), 'weg', 'Server abgeschaltet (wie Flugmodus)')
+  const zahlVorher = MELDUNGEN.length
+  await t.send('Page.reload')
+  await t.bereit()
+  gleich(await t.js('__t.zeile("Chance")'), ['20', ''], 'offline neu geladen: App startet, Partie ist da')
+  await trageEin(t, 'Blau', 'chance', 21)
+  gleich(await t.js('__t.zeile("Chance")'), ['20', '21'], '… und lässt sich offline weiterspielen')
+  await t.bild('09-offline')
+  // Netzfehler beim Versuch, nach Updates zu sehen, sind offline erwartbar.
+  const netz = MELDUNGEN.splice(zahlVorher).filter((m) => !/ERR_CONNECTION_REFUSED|Failed to fetch|net::/.test(m))
+  MELDUNGEN.push(...netz)
+}
+
+// ---------------------------------------------------------------------------
 // Ablauf
 
 rmSync(ARBEIT, { recursive: true, force: true })
 mkdirSync(BILDER, { recursive: true })
 bauen()
 const vorschau = starteVorschau()
-const meldungen = []
 let t
 try {
   await bisErreichbar(URL0).catch((f) => {
@@ -410,14 +524,18 @@ try {
 
   await aufstellungUndBlock(t)
   await auswahlBedienen(t)
-  await beispielpartie(t)
+  await beispielpartie(t, 0, 12)
+  await neuLadenMittenImSpiel(t)
+  await kaltstartUeberKachel(t)
+  t = await hartBeenden(t)
+  await beispielpartie(t, 14)
   await endstandPruefen(t)
   await rueckgaengigUndKorrektur(t)
   await abstecherInsStartmenue(t)
   await nochmalUndBeenden(t)
   await vieleUndWenigeSpieler(t)
-
-  meldungen.push(...t.meldungen)
+  await kaputteDaten(t)
+  await offline(t, vorschau)
 } catch (fehler) {
   pruefe(false, 'Test abgebrochen: ' + fehler.message)
 } finally {
@@ -425,9 +543,9 @@ try {
   vorschau.kill()
 }
 
-console.log('\n== Meldungen der Seite (Fehler, Warnungen, CSP):', meldungen.length ? '' : 'keine')
-for (const m of meldungen) console.log('  ' + m)
-const fehl = ergebnisse.filter((e) => !e.ok).length + meldungen.length
+console.log('\n== Meldungen der Seite (Fehler, Warnungen, CSP):', MELDUNGEN.length ? '' : 'keine')
+for (const m of MELDUNGEN) console.log('  ' + m)
+const fehl = ergebnisse.filter((e) => !e.ok).length + MELDUNGEN.length
 console.log(`\n== ${ergebnisse.length - ergebnisse.filter((e) => !e.ok).length}/${ergebnisse.length} Prüfungen bestanden`)
 console.log(`   Screenshots: ${BILDER}`)
 process.exit(fehl ? 1 : 0)

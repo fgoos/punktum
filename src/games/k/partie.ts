@@ -74,6 +74,15 @@ export function amZug(p: PartieK): number | null {
   return wer
 }
 
+/** Für die Kachel im Startmenü, z. B. „Runde 7 von 13 · Blau ist dran". */
+export function kurzstatus(p: PartieK): string {
+  const wer = amZug(p)
+  if (wer === null) return 'Partie beendet · Endstand ansehen'
+  const runde = Math.min(...p.bloecke.map(belegt)) + 1
+  const dran = p.spieler.length > 1 ? ` · ${p.spieler[wer]} ist dran` : ''
+  return `Runde ${runde} von ${FELDER.length}${dran}`
+}
+
 /** Rangliste nach Gesamtpunkten; bei Gleichstand teilen sich Spieler den Platz. */
 export function endstand(p: PartieK) {
   return rangliste(p.spieler.map((name, spieler) => ({ name, spieler, punkte: gesamt(p.bloecke[spieler]) })))
